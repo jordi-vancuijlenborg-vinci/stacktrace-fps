@@ -25,3 +25,25 @@ body {
 #game .interface {
   pointer-events: none;
 }
+
+#game button {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #a3a3a3;
+  background: #000;
+  color: #fff;
+  font: 0.875rem ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  cursor: pointer;
+}
+
+#game button:hover,
+#game button:focus-visible {
+  background: #fff;
+  color: #000;
+}
+
+#game button[hidden] {
+  display: none;
+}

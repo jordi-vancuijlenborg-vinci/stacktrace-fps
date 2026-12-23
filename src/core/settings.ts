@@ -2,6 +2,7 @@ import { display, type Precision } from '../config/display';
 
 export interface Settings {
   precision: Precision;
+  isMuted: boolean;
 }
 
 const storageKey = 'stacktrace.settings';
@@ -13,14 +14,14 @@ export function nextPrecision(current: Precision): Precision {
 
 /** Lit des réglages enregistrés. Toute valeur absente ou inconnue est remplacée par celle par défaut. */
 export function parseSettings(stored: string | null): Settings {
-  const settings: Settings = { precision: display.defaultPrecision };
+  const settings: Settings = { precision: display.defaultPrecision, isMuted: false };
   if (stored === null) return settings;
   try {
     const parsed: unknown = JSON.parse(stored);
-    if (typeof parsed === 'object' && parsed !== null && 'precision' in parsed) {
-      const precision = precisions.find((name) => name === parsed.precision);
-      if (precision !== undefined) settings.precision = precision;
-    }
+    if (typeof parsed !== 'object' || parsed === null) return settings;
+    const { isMuted, precision } = parsed as Record<string, unknown>;
+    settings.precision = precisions.find((name) => name === precision) ?? settings.precision;
+    settings.isMuted = isMuted === true;
   } catch {
     // Contenu illisible : on garde les réglages par défaut.
   }

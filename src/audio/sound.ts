@@ -1,0 +1,161 @@
+import type { Vector } from '../core/math';
+import type { GameEvent } from '../game/events';
+
+export interface Sound {
+  /** À appeler lors d'une action du joueur : les navigateurs refusent le son avant. */
+  unlock(): void;
+  setMuted(isMuted: boolean): void;
+  play(event: GameEvent, listener: { position: Vector; angle: number }): void;
+  dispose(): void;
+}
+
+interface Tone {
+  type: OscillatorType;
+  from: number;
+  to: number;
+  seconds: number;
+  volume: number;
+  delay?: number;
+}
+
+interface Noise {
+  filter: BiquadFilterType;
+  from: number;
+  to: number;
+  seconds: number;
+  volume: number;
+}
+
+const masterVolume = 0.32;
+
+/** Tous les sons sont calculés à la volée : aucun fichier audio. */
+export function createSound(isInitiallyMuted: boolean): Sound {
+  let context: AudioContext | null = null;
+  let master: GainNode | null = null;
+  let noiseBuffer: AudioBuffer | null = null;
+  let isMuted = isInitiallyMuted;
+
+  const unlock = (): void => {
+    if (context === null) {
+      if (typeof AudioContext === 'undefined') return;
+      context = new AudioContext();
+      const compressor = context.createDynamicsCompressor();
+      master = context.createGain();
+      master.gain.value = isMuted ? 0 : masterVolume;
+      master.connect(compressor).connect(context.destination);
+      noiseBuffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+      const samples = noiseBuffer.getChannelData(0);
+      for (let index = 0; index < samples.length; index += 1) samples[index] = Math.random() * 2 - 1;
+    }
+    if (context.state === 'suspended') void context.resume();
+  };
+
+  const playTone = (output: AudioNode, tone: Tone): void => {
+    if (context === null) return;
+    const start = context.currentTime + (tone.delay ?? 0);
+    const end = start + tone.seconds;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = tone.type;
+    oscillator.frequency.setValueAtTime(tone.from, start);
+    oscillator.frequency.exponentialRampToValueAtTime(tone.to, end);
+    gain.gain.setValueAtTime(tone.volume, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, end);
+    oscillator.connect(gain).connect(output);
+    oscillator.start(start);
+    oscillator.stop(end);
+  };
+
+  const playNoise = (output: AudioNode, noise: Noise): void => {
+    if (context === null) return;
+    const start = context.currentTime;
+    const end = start + noise.seconds;
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    source.buffer = noiseBuffer;
+    filter.type = noise.filter;
+    filter.frequency.setValueAtTime(noise.from, start);
+    filter.frequency.exponentialRampToValueAtTime(noise.to, end);
+    gain.gain.setValueAtTime(noise.volume, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, end);
+    source.connect(filter).connect(gain).connect(output);
+    source.start(start, Math.random() * 0.5);
+    source.stop(end);
+  };
+
+  /** Place un son à gauche ou à droite, et l'affaiblit avec la distance. */
+  const createSpatialOutput = (
+    position: Vector,
+    listener: { position: Vector; angle: number },
+  ): AudioNode | null => {
+    if (context === null || master === null) return null;
+    const gapX = position.x - listener.position.x;
+    const gapY = position.y - listener.position.y;
+    const distance = Math.hypot(gapX, gapY);
+    const side = (gapY * Math.cos(listener.angle) - gapX * Math.sin(listener.angle)) / (distance || 1);
+    const gain = context.createGain();
+    const panner = context.createStereoPanner();
+    gain.gain.value = 1 / (1 + distance * 0.22);
+    panner.pan.value = side * 0.8 * Math.min(1, distance);
+    gain.connect(panner).connect(master);
+    return gain;
+  };
+
+  return {
+    unlock,
+    setMuted(value) {
+      isMuted = value;
+      if (context !== null) master?.gain.setTargetAtTime(value ? 0 : masterVolume, context.currentTime, 0.01);
+    },
+    play(event, listener) {
+      if (isMuted || context === null || master === null) return;
+      const place = event.type === 'enemyTeleported' ? event.to : 'position' in event ? event.position : null;
+      const output = place === null ? master : createSpatialOutput(place, listener);
+      if (output === null) return;
+      switch (event.type) {
+        case 'shotFired':
+          playNoise(output, { filter: 'lowpass', from: 5200, to: 260, seconds: 0.17, volume: 0.85 });
+          playTone(output, { type: 'square', from: 420, to: 65, seconds: 0.12, volume: 0.42 });
+          break;
+        case 'wallHit':
+          playNoise(output, { filter: 'highpass', from: 2600, to: 5200, seconds: 0.05, volume: 0.4 });
+          break;
+        case 'enemyHit':
+          playTone(output, { type: 'sawtooth', from: 330, to: 120, seconds: 0.11, volume: 0.5 });
+          playNoise(output, { filter: 'bandpass', from: 1500, to: 500, seconds: 0.08, volume: 0.6 });
+          break;
+        case 'enemyDied':
+          [392, 311, 233, 116].forEach((from, index) => {
+            playTone(output, { type: 'square', from, to: from * 0.6, seconds: 0.13, volume: 0.42, delay: index * 0.065 });
+          });
+          playNoise(output, { filter: 'lowpass', from: 2400, to: 90, seconds: 0.45, volume: 0.75 });
+          break;
+        case 'enemySplit':
+          playTone(output, { type: 'triangle', from: 260, to: 620, seconds: 0.09, volume: 0.6 });
+          playTone(output, { type: 'triangle', from: 260, to: 780, seconds: 0.09, volume: 0.6, delay: 0.08 });
+          break;
+        case 'enemyTeleported':
+          playTone(output, { type: 'sine', from: 1700, to: 190, seconds: 0.13, volume: 0.45 });
+          playTone(output, { type: 'sine', from: 190, to: 1300, seconds: 0.1, volume: 0.35, delay: 0.1 });
+          break;
+        case 'enemyAwake':
+          playTone(output, { type: 'sawtooth', from: 82, to: 156, seconds: 0.3, volume: 0.5 });
+          playTone(output, { type: 'sawtooth', from: 87, to: 148, seconds: 0.3, volume: 0.5 });
+          break;
+        case 'playerHurt':
+          playTone(master, { type: 'sawtooth', from: 170, to: 55, seconds: 0.22, volume: 0.75 });
+          playNoise(master, { filter: 'lowpass', from: 900, to: 120, seconds: 0.16, volume: 0.7 });
+          break;
+        case 'playerDied':
+          playTone(master, { type: 'sawtooth', from: 220, to: 30, seconds: 1.3, volume: 0.8 });
+          playTone(master, { type: 'square', from: 110, to: 28, seconds: 1.5, volume: 0.4, delay: 0.1 });
+          break;
+      }
+    },
+    dispose() {
+      void context?.close();
+      context = null;
+    },
+  };
+}
