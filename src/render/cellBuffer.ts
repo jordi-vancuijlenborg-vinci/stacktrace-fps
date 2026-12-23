@@ -1,12 +1,19 @@
 import { display } from '../config/display';
 import { glyphIndex, glyphs } from './glyphs';
 
-/** Grille de caractères à afficher. Chaque cellule regroupe un glyphe (8 bits bas) et un niveau de gris. */
+/**
+ * Grille de caractères à afficher. Chaque cellule regroupe un glyphe (bits 0 à 7),
+ * une luminosité (bits 8 à 11) et une teinte (bit 12).
+ */
 export interface CellBuffer {
   readonly columns: number;
   readonly rows: number;
   readonly cells: Uint16Array;
 }
+
+/** Le jeu est monochrome. Le rouge est réservé aux bugs et au danger. */
+export const tints = { gray: 0, red: 1 } as const;
+export type Tint = (typeof tints)[keyof typeof tints];
 
 const brightest = display.shadeLevels - 1;
 /** Vide noir et opaque. La valeur 0 est aussi un vide, mais transparent sur le calque des textes. */
@@ -16,11 +23,11 @@ export function createCellBuffer(columns: number, rows: number): CellBuffer {
   return { columns, rows, cells: new Uint16Array(columns * rows) };
 }
 
-/** `brightness` va de 0 (noir) à 1 (blanc). */
-export function packCell(glyph: number, brightness: number): number {
+/** `brightness` va de 0 (noir) à 1 (pleine lumière). */
+export function packCell(glyph: number, brightness: number, tint: Tint = tints.gray): number {
   const shade = Math.round(Math.max(0, Math.min(1, brightness)) * brightest);
   // Un caractère noir équivaut à un vide : même valeur, donc pas de redessin inutile.
-  return shade === 0 || glyph === 0 ? 0 : (shade << 8) | glyph;
+  return shade === 0 || glyph === 0 ? 0 : (tint << 12) | (shade << 8) | glyph;
 }
 
 export function drawText(
@@ -29,12 +36,13 @@ export function drawText(
   row: number,
   content: string,
   brightness = 1,
+  tint: Tint = tints.gray,
 ): void {
   if (row < 0 || row >= buffer.rows) return;
   [...content].forEach((character, index) => {
     const x = column + index;
     if (x < 0 || x >= buffer.columns) return;
-    const cell = packCell(glyphIndex(character), brightness);
+    const cell = packCell(glyphIndex(character), brightness, tint);
     // Les espaces d'un texte sont opaques, sinon le décor apparaît entre les mots.
     buffer.cells[row * buffer.columns + x] = cell === 0 ? opaqueBlank : cell;
   });
@@ -45,15 +53,36 @@ export function drawCenteredText(
   row: number,
   content: string,
   brightness = 1,
+  tint: Tint = tints.gray,
 ): void {
-  drawText(buffer, Math.floor((buffer.columns - [...content].length) / 2), row, content, brightness);
+  const column = Math.floor((buffer.columns - [...content].length) / 2);
+  drawText(buffer, column, row, content, brightness, tint);
 }
 
 /** Assombrit tout le décor, pour qu'un texte reste lisible par-dessus. */
 export function dimBuffer(buffer: CellBuffer, factor: number): void {
   for (let index = 0; index < buffer.cells.length; index += 1) {
     const cell = buffer.cells[index] ?? 0;
-    buffer.cells[index] = packCell(cell & 0xff, ((cell >> 8) / brightest) * factor);
+    const brightness = ((cell >> 8) & 15) / brightest;
+    buffer.cells[index] = packCell(cell & 0xff, brightness * factor, (cell >> 12) as Tint);
+  }
+}
+
+/** Rougit les bords de l'image. `strength` va de 0 à 1. */
+export function drawHurtBorder(buffer: CellBuffer, strength: number): void {
+  if (strength <= 0) return;
+  const { cells, columns, rows } = buffer;
+  const glyph = glyphIndex(':');
+  for (let row = 0; row < rows; row += 1) {
+    const vertical = Math.abs(row / rows - 0.5) * 2;
+    for (let column = 0; column < columns; column += 1) {
+      const horizontal = Math.abs(column / columns - 0.5) * 2;
+      const edge = (Math.max(vertical, horizontal) - 1 + strength * 0.45) * 2.5;
+      if (edge <= 0) continue;
+      const cell = cells[row * columns + column] ?? 0;
+      const brightness = Math.max(((cell >> 8) & 15) / brightest, Math.min(0.8, edge));
+      cells[row * columns + column] = packCell((cell & 0xff) || glyph, brightness, tints.red);
+    }
   }
 }
 
