@@ -10,8 +10,13 @@ export interface Screen {
   present(): number;
 }
 
-function getContext(canvas: HTMLCanvasElement, isRead = false): CanvasRenderingContext2D {
-  const context = canvas.getContext('2d', { alpha: false, willReadFrequently: isRead });
+const opaqueBlack = 0xff000000;
+
+function getContext(
+  canvas: HTMLCanvasElement,
+  options: CanvasRenderingContext2DSettings,
+): CanvasRenderingContext2D {
+  const context = canvas.getContext('2d', options);
   if (context === null) throw new Error('Canvas 2D indisponible');
   return context;
 }
@@ -19,12 +24,17 @@ function getContext(canvas: HTMLCanvasElement, isRead = false): CanvasRenderingC
 /**
  * Dessine chaque glyphe dans chaque niveau de gris, puis renvoie les pixels.
  * Les tuiles se suivent en mémoire : la tuile n commence à `n * largeur * hauteur`.
+ * Le niveau 0 est vide : noir pour le décor, transparent pour le calque des textes.
  */
-function createGlyphAtlas(cellWidth: number, cellHeight: number): Uint32Array {
+function createGlyphAtlas(
+  cellWidth: number,
+  cellHeight: number,
+  isTransparent: boolean,
+): Uint32Array {
   const canvas = document.createElement('canvas');
   canvas.width = cellWidth;
   canvas.height = cellHeight;
-  const context = getContext(canvas, true);
+  const context = getContext(canvas, { willReadFrequently: true });
   context.font = `600 100px ${display.fontFamily}`;
   const fontSize = (cellWidth / context.measureText('M').width) * 100;
   context.font = `600 ${fontSize}px ${display.fontFamily}`;
@@ -33,7 +43,8 @@ function createGlyphAtlas(cellWidth: number, cellHeight: number): Uint32Array {
 
   const tileSize = cellWidth * cellHeight;
   const atlas = new Uint32Array(display.shadeLevels * glyphs.length * tileSize);
-  for (let shade = 0; shade < display.shadeLevels; shade += 1) {
+  atlas.fill(isTransparent ? 0 : opaqueBlack, 0, glyphs.length * tileSize);
+  for (let shade = 1; shade < display.shadeLevels; shade += 1) {
     const level = Math.round(255 * (shade / (display.shadeLevels - 1)));
     [...glyphs].forEach((glyph, index) => {
       context.fillStyle = '#000';
@@ -41,22 +52,36 @@ function createGlyphAtlas(cellWidth: number, cellHeight: number): Uint32Array {
       context.fillStyle = `rgb(${level} ${level} ${level})`;
       context.fillText(glyph, 0, baseline);
       const { data } = context.getImageData(0, 0, cellWidth, cellHeight);
-      atlas.set(new Uint32Array(data.buffer), (shade * glyphs.length + index) * tileSize);
+      const tile = (shade * glyphs.length + index) * tileSize;
+      for (let pixel = 0; pixel < tileSize; pixel += 1) {
+        // Le lissage du texte peut teinter les bords : un seul canal suffit pour rester en gris.
+        const gray = data[pixel * 4 + 1] ?? 0;
+        atlas[tile + pixel] = opaqueBlack | (gray << 16) | (gray << 8) | gray;
+      }
     });
   }
   return atlas;
 }
 
+export interface ScreenOptions {
+  cssWidth: number;
+  cssHeight: number;
+  /** Nombre de colonnes voulu. Le nombre réel dépend de la taille de l'écran. */
+  targetColumns: number;
+  isTransparent: boolean;
+}
+
 /** Ajuste le canvas à la zone disponible, en pixels réels de l'écran. */
-export function createScreen(canvas: HTMLCanvasElement, cssWidth: number, cssHeight: number): Screen {
+export function createScreen(canvas: HTMLCanvasElement, options: ScreenOptions): Screen {
+  const { cssWidth, cssHeight, isTransparent, targetColumns } = options;
   // Au-delà d'une certaine taille, l'image est calculée plus petite puis agrandie par le navigateur.
   const deviceRatio = window.devicePixelRatio || 1;
   const largestRatio = Math.sqrt(display.maxPixels / Math.max(1, cssWidth * cssHeight));
   const pixelRatio = Math.min(deviceRatio, largestRatio);
   const width = Math.max(1, Math.floor(cssWidth * pixelRatio));
   const height = Math.max(1, Math.floor(cssHeight * pixelRatio));
-  const byWidth = width / display.targetColumns;
-  const byHeight = height / (display.minRows * display.cellAspect);
+  const byWidth = width / targetColumns;
+  const byHeight = height / (targetColumns * display.minRowsPerColumn * display.cellAspect);
   const cellWidth = Math.max(display.minCellWidth, Math.floor(Math.min(byWidth, byHeight)));
   const cellHeight = Math.round(cellWidth * display.cellAspect);
   const columns = Math.max(1, Math.floor(width / cellWidth));
@@ -67,8 +92,8 @@ export function createScreen(canvas: HTMLCanvasElement, cssWidth: number, cssHei
   canvas.style.width = `${canvas.width / pixelRatio}px`;
   canvas.style.height = `${canvas.height / pixelRatio}px`;
 
-  const context = getContext(canvas);
-  const atlas = createGlyphAtlas(cellWidth, cellHeight);
+  const context = getContext(canvas, { alpha: isTransparent });
+  const atlas = createGlyphAtlas(cellWidth, cellHeight, isTransparent);
   const buffer = createCellBuffer(columns, rows);
   const image = context.createImageData(canvas.width, canvas.height);
   const pixels = new Uint32Array(image.data.buffer);

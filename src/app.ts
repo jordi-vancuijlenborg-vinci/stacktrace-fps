@@ -1,10 +1,18 @@
 import { balance } from './config/balance';
+import { display } from './config/display';
 import { createFixedStepper } from './core/fixedStep';
 import { createInput } from './core/input';
+import { loadSettings, nextPrecision, saveSettings } from './core/settings';
 import { createGame, stepGame, type GameState } from './game/simulation';
 import { createCamera } from './render/camera';
-import { readText } from './render/cellBuffer';
-import { drawCrosshair, drawPauseOverlay, drawStartOverlay, drawStats } from './render/overlay';
+import { dimBuffer, readText } from './render/cellBuffer';
+import {
+  drawCrosshair,
+  drawPauseOverlay,
+  drawPrecisionNotice,
+  drawStartOverlay,
+  drawStats,
+} from './render/overlay';
 import { createScreen, type Screen } from './render/screen';
 import { createWorldRenderer, type WorldRenderer } from './render/worldRenderer';
 import { parseLevel } from './world/grid';
@@ -15,27 +23,46 @@ export type Phase = 'start' | 'playing' | 'paused';
 export interface Game {
   readonly state: GameState;
   readonly phase: Phase;
-  /** Dernière image affichée, en texte brut. */
+  /** Dernière image affichée, en texte brut : les textes, puis le décor. */
   readFrame(): string;
   dispose(): void;
 }
 
 /** Installe le jeu dans un élément de la page, qu'il remplit entièrement. */
 export function mountGame(container: HTMLElement): Game {
-  const canvas = document.createElement('canvas');
-  container.append(canvas);
+  const worldCanvas = document.createElement('canvas');
+  const interfaceCanvas = document.createElement('canvas');
+  interfaceCanvas.className = 'interface';
+  container.append(worldCanvas, interfaceCanvas);
 
   const level = parseLevel(microservices);
   const state = createGame(level);
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let phase: Phase = 'start';
+  const settings = loadSettings();
   let areStatsVisible = false;
-  let screen: Screen;
+  let noticeUntil = 0;
+  let worldScreen: Screen;
+  let interfaceScreen: Screen;
   let worldRenderer: WorldRenderer;
 
+  const resizeWorld = (): void => {
+    worldScreen = createScreen(worldCanvas, {
+      cssWidth: container.clientWidth,
+      cssHeight: container.clientHeight,
+      targetColumns: display.precisionColumns[settings.precision],
+      isTransparent: false,
+    });
+    worldRenderer = createWorldRenderer(level, worldScreen.buffer.columns, worldScreen.cellAspect);
+  };
   const resize = (): void => {
-    screen = createScreen(canvas, container.clientWidth, container.clientHeight);
-    worldRenderer = createWorldRenderer(level, screen.buffer.columns, screen.cellAspect);
+    resizeWorld();
+    interfaceScreen = createScreen(interfaceCanvas, {
+      cssWidth: container.clientWidth,
+      cssHeight: container.clientHeight,
+      targetColumns: display.interfaceColumns,
+      isTransparent: true,
+    });
   };
   resize();
 
@@ -44,7 +71,7 @@ export function mountGame(container: HTMLElement): Game {
     phase = 'paused';
     input.releaseAll();
   };
-  const input = createInput(canvas, {
+  const input = createInput(worldCanvas, {
     onStart() {
       if (phase !== 'playing') {
         input.releaseAll();
@@ -57,6 +84,12 @@ export function mountGame(container: HTMLElement): Game {
     onBlur: pause,
     onToggleStats() {
       areStatsVisible = !areStatsVisible;
+    },
+    onChangePrecision() {
+      settings.precision = nextPrecision(settings.precision);
+      saveSettings(settings);
+      resizeWorld();
+      noticeUntil = performance.now() + display.noticeMs;
     },
   });
 
@@ -80,14 +113,22 @@ export function mountGame(container: HTMLElement): Game {
 
     const startedAt = performance.now();
     if (phase === 'playing') blend = stepper.advance(interval / 1000);
-    const { buffer } = screen;
+    const { buffer } = worldScreen;
+    const interfaceBuffer = interfaceScreen.buffer;
+    interfaceBuffer.cells.fill(0);
     const camera = createCamera(state.player, blend, reducedMotion.matches);
     worldRenderer.render(buffer, camera, state.time);
-    if (phase === 'playing') drawCrosshair(buffer);
-    if (phase === 'start') drawStartOverlay(buffer, now / 1000);
-    if (phase === 'paused') drawPauseOverlay(buffer, now / 1000);
-    if (areStatsVisible) drawStats(buffer, 1000 / smoothedInterval, frameMs, drawnCells);
-    drawnCells = screen.present();
+    if (phase === 'playing') {
+      drawCrosshair(interfaceBuffer);
+      if (now < noticeUntil) drawPrecisionNotice(interfaceBuffer, settings.precision);
+    } else {
+      dimBuffer(buffer, 0.3);
+      const drawMenu = phase === 'start' ? drawStartOverlay : drawPauseOverlay;
+      drawMenu(interfaceBuffer, settings.precision, now / 1000);
+    }
+    if (areStatsVisible) drawStats(interfaceBuffer, 1000 / smoothedInterval, frameMs, drawnCells);
+    drawnCells = worldScreen.present();
+    interfaceScreen.present();
     frameMs += (performance.now() - startedAt - frameMs) * 0.05;
   };
   animationFrame = requestAnimationFrame(renderFrame);
@@ -100,12 +141,13 @@ export function mountGame(container: HTMLElement): Game {
     get phase() {
       return phase;
     },
-    readFrame: () => readText(screen.buffer),
+    readFrame: () => `${readText(interfaceScreen.buffer)}\n${readText(worldScreen.buffer)}`,
     dispose() {
       cancelAnimationFrame(animationFrame);
       resizeObserver.disconnect();
       input.dispose();
-      canvas.remove();
+      worldCanvas.remove();
+      interfaceCanvas.remove();
     },
   };
 }

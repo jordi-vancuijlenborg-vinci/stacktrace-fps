@@ -1,9 +1,25 @@
+export type Precision = 'low' | 'normal' | 'high' | 'max';
+
+/** Colonnes de caractères pour le décor. Plus il y en a, plus l'image est fine. */
+const precisionColumns: Readonly<Record<Precision, number>> = {
+  low: 120,
+  normal: 160,
+  high: 230,
+  max: 320,
+};
+const defaultPrecision: Precision = 'high';
+
 /** Réglages d'affichage. Ils ne changent rien à la simulation. */
 export const display = {
-  targetColumns: 160,
-  /** Sur un écran très large, les cellules rétrécissent pour garder au moins ce nombre de rangées. */
-  minRows: 50,
-  minCellWidth: 5,
+  precisionColumns,
+  defaultPrecision,
+  /** Les textes gardent la même taille, quelle que soit la précision du décor. */
+  interfaceColumns: 160,
+  /** Rangées minimales par colonne : sur un écran très large, les cellules rétrécissent. */
+  minRowsPerColumn: 0.31,
+  minCellWidth: 4,
+  /** Durée d'affichage d'un message bref, en millisecondes. */
+  noticeMs: 1600,
   /** Nombre maximal de pixels calculés par image, pour rester fluide en 4K. */
   maxPixels: 4_000_000,
   /** Hauteur d'une cellule par rapport à sa largeur. */

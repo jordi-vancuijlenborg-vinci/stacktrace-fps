@@ -16,6 +16,7 @@ export interface InputHandlers {
   onPointerLockLost(): void;
   onBlur(): void;
   onToggleStats(): void;
+  onChangePrecision(): void;
 }
 
 export interface Input {
@@ -36,6 +37,7 @@ const turnRightKeys = ['ArrowRight'];
 const runKeys = ['ShiftLeft', 'ShiftRight'];
 const startKeys = ['Enter', 'NumpadEnter'];
 const statsKey = 'F2';
+const precisionKey = 'KeyP';
 
 const gameKeys = new Set([
   ...forwardKeys,
@@ -46,6 +48,7 @@ const gameKeys = new Set([
   ...turnRightKeys,
   ...startKeys,
   statsKey,
+  precisionKey,
   'Space',
 ]);
 
@@ -82,6 +85,7 @@ export function createInput(target: HTMLElement, handlers: InputHandlers): Input
       held.add(event.code);
       if (startKeys.includes(event.code)) handlers.onStart();
       if (event.code === statsKey) handlers.onToggleStats();
+      if (event.code === precisionKey) handlers.onChangePrecision();
     },
     { signal },
   );

@@ -17,6 +17,11 @@ body {
 
 #game canvas {
   display: block;
+  grid-area: 1 / 1;
   cursor: pointer;
   touch-action: none;
+}
+
+#game .interface {
+  pointer-events: none;
 }

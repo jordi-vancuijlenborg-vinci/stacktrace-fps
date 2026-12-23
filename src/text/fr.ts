@@ -12,11 +12,17 @@ export const text = {
       'Regarder      souris ou flèches gauche et droite',
       'Courir        Maj',
       'Pause         Échap',
+      'Précision     P',
     ],
   },
   pause: {
     title: 'PAUSE',
     lines: ['Point d’arrêt atteint. Le bug, lui, continue.'],
     prompt: 'Clique ou appuie sur Entrée pour reprendre l’exécution',
+  },
+  precision: {
+    label: 'Précision de l’image',
+    key: 'P pour changer',
+    names: { low: 'basse', normal: 'normale', high: 'fine', max: 'maximale' },
   },
 } as const;

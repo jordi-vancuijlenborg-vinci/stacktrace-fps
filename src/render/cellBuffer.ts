@@ -9,6 +9,8 @@ export interface CellBuffer {
 }
 
 const brightest = display.shadeLevels - 1;
+/** Vide noir et opaque. La valeur 0 est aussi un vide, mais transparent sur le calque des textes. */
+const opaqueBlank = 1 << 8;
 
 export function createCellBuffer(columns: number, rows: number): CellBuffer {
   return { columns, rows, cells: new Uint16Array(columns * rows) };
@@ -32,7 +34,9 @@ export function drawText(
   [...content].forEach((character, index) => {
     const x = column + index;
     if (x < 0 || x >= buffer.columns) return;
-    buffer.cells[row * buffer.columns + x] = packCell(glyphIndex(character), brightness);
+    const cell = packCell(glyphIndex(character), brightness);
+    // Les espaces d'un texte sont opaques, sinon le décor apparaît entre les mots.
+    buffer.cells[row * buffer.columns + x] = cell === 0 ? opaqueBlank : cell;
   });
 }
 
@@ -45,7 +49,7 @@ export function drawCenteredText(
   drawText(buffer, Math.floor((buffer.columns - [...content].length) / 2), row, content, brightness);
 }
 
-/** Assombrit toute l'image, pour qu'un texte reste lisible par-dessus. */
+/** Assombrit tout le décor, pour qu'un texte reste lisible par-dessus. */
 export function dimBuffer(buffer: CellBuffer, factor: number): void {
   for (let index = 0; index < buffer.cells.length; index += 1) {
     const cell = buffer.cells[index] ?? 0;
@@ -53,6 +57,7 @@ export function dimBuffer(buffer: CellBuffer, factor: number): void {
   }
 }
 
+/** Pose un fond noir opaque derrière un texte. */
 export function clearArea(
   buffer: CellBuffer,
   column: number,
@@ -63,7 +68,7 @@ export function clearArea(
   for (let y = Math.max(0, row); y < Math.min(buffer.rows, row + height); y += 1) {
     const from = Math.max(0, column);
     const to = Math.min(buffer.columns, column + width);
-    if (to > from) buffer.cells.fill(0, y * buffer.columns + from, y * buffer.columns + to);
+    if (to > from) buffer.cells.fill(opaqueBlank, y * buffer.columns + from, y * buffer.columns + to);
   }
 }
 
