@@ -1,3 +1,4 @@
+import type { Vector } from '../core/math';
 import { isSolid, type Grid } from './grid';
 
 export interface RayHit {
@@ -69,4 +70,11 @@ export function castRay(
   hit.side = side;
   hit.offset = isMirrored ? 1 - fraction : fraction;
   return hit;
+}
+
+const sightHit = createRayHit();
+
+export function hasLineOfSight(grid: Grid, from: Vector, to: Vector): boolean {
+  // La direction n'est pas normalisée : une distance de 1 correspond donc exactement à la cible.
+  return castRay(grid, from.x, from.y, to.x - from.x, to.y - from.y, sightHit).distance >= 1;
 }

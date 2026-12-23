@@ -1,4 +1,5 @@
 import type { Vector } from '../core/math';
+import type { EnemyKind } from '../game/enemies/types';
 
 /** Matière d'un mur. L'indice 0 est réservé au vide. */
 export const wallKinds = ['empty', 'brick', 'server', 'panel', 'sign'] as const;
@@ -17,7 +18,9 @@ export interface LevelSource {
   readonly name: string;
   /**
    * Carte en texte : `#` brique, `=` serveurs, `|` cloison, `.` sol,
-   * `>` `<` `^` `v` départ du joueur et direction, lettre majuscule : panneau.
+   * `>` `<` `^` `v` départ du joueur et direction, lettre majuscule : panneau,
+   * `n` NullPointerException, `s` StackOverflowError, `m` MemoryLeak,
+   * `c` ConcurrentModificationException et `d` sa seconde position, dans l'ordre de lecture.
    */
   readonly rows: readonly string[];
   readonly signs: Readonly<Record<string, readonly string[]>>;
@@ -27,9 +30,24 @@ export interface Level {
   readonly name: string;
   readonly grid: Grid;
   readonly start: { readonly position: Vector; readonly angle: number };
+  readonly spawns: readonly EnemySpawn[];
+}
+
+export interface EnemySpawn {
+  readonly kind: EnemyKind;
+  readonly position: Vector;
+  /** Seconde position, pour l'ennemi qui se téléporte. */
+  readonly twin: Vector | null;
 }
 
 const wallSymbols: Readonly<Record<string, WallKind>> = { '#': 'brick', '=': 'server', '|': 'panel' };
+const enemySymbols: Readonly<Record<string, EnemyKind>> = {
+  n: 'nullPointer',
+  s: 'stackOverflow',
+  m: 'memoryLeak',
+  c: 'concurrentModification',
+};
+const twinSymbol = 'd';
 const startAngles: Readonly<Record<string, number>> = {
   '>': 0,
   v: Math.PI / 2,
@@ -43,6 +61,8 @@ export function parseLevel(source: LevelSource): Level {
   const cells = new Uint8Array(width * height);
   const signs = new Map<number, readonly string[]>();
   let start: Level['start'] | undefined;
+  const enemies: { kind: EnemyKind; position: Vector }[] = [];
+  const twins: Vector[] = [];
 
   source.rows.forEach((row, y) => {
     if (row.length !== width) {
@@ -53,6 +73,8 @@ export function parseLevel(source: LevelSource): Level {
       const wall = wallSymbols[symbol];
       const sign = source.signs[symbol];
       const angle = startAngles[symbol];
+      const enemy = enemySymbols[symbol];
+      const position = { x: x + 0.5, y: y + 0.5 };
       if (wall !== undefined) {
         cells[index] = wallKinds.indexOf(wall);
       } else if (sign !== undefined) {
@@ -60,7 +82,11 @@ export function parseLevel(source: LevelSource): Level {
         signs.set(index, sign);
       } else if (angle !== undefined) {
         if (start !== undefined) throw new Error(`${source.name} : plusieurs départs`);
-        start = { position: { x: x + 0.5, y: y + 0.5 }, angle };
+        start = { position, angle };
+      } else if (enemy !== undefined) {
+        enemies.push({ kind: enemy, position });
+      } else if (symbol === twinSymbol) {
+        twins.push(position);
       } else if (symbol !== '.') {
         throw new Error(`${source.name} : symbole inconnu « ${symbol} » en ${x},${y}`);
       }
@@ -68,7 +94,15 @@ export function parseLevel(source: LevelSource): Level {
   });
 
   if (start === undefined) throw new Error(`${source.name} : aucun départ`);
-  return { name: source.name, grid: { width, height, cells, signs }, start };
+  const teleporters = enemies.filter((enemy) => enemy.kind === 'concurrentModification');
+  if (teleporters.length !== twins.length) {
+    throw new Error(`${source.name} : ${teleporters.length} « c » pour ${twins.length} « d »`);
+  }
+  const spawns = enemies.map((enemy) => ({
+    ...enemy,
+    twin: twins[teleporters.indexOf(enemy)] ?? null,
+  }));
+  return { name: source.name, grid: { width, height, cells, signs }, start, spawns };
 }
 
 /** Hors de la carte, tout est mur : un rayon ou un joueur ne peut pas en sortir. */

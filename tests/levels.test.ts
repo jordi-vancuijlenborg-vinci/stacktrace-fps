@@ -46,5 +46,6 @@ describe('parseLevel', () => {
     expect(parse('####', '#>#', '####')).toThrow(/ligne 1/);
     expect(parse('###', '#.#', '###')).toThrow(/aucun départ/);
     expect(parse('###', '#?>', '###')).toThrow(/symbole inconnu/);
+    expect(parse('#####', '#>c.#', '#####')).toThrow(/1 « c » pour 0 « d »/);
   });
 });

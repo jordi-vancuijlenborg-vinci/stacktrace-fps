@@ -6,6 +6,7 @@ export const balance = {
     maxStepsPerFrame: 6,
   },
   player: {
+    health: 100,
     radius: 0.24,
     walkSpeed: 3.6,
     runSpeed: 5.4,
@@ -16,5 +17,67 @@ export const balance = {
     keyboardTurnAcceleration: 16,
     /** Radians par pixel de déplacement de la souris. */
     mouseSensitivity: 0.0022,
+  },
+  weapons: {
+    consoleLog: {
+      damage: 10,
+      /** Temps entre deux tirs. */
+      interval: 0.26,
+      range: 40,
+      /** Marge ajoutée au rayon des ennemis : pardonne une visée approximative. */
+      aimAssist: 0.07,
+      /** Distance, en cases à parcourir, à laquelle un tir réveille les ennemis. */
+      noise: 7,
+      knockback: 2.6,
+    },
+  },
+  enemies: {
+    /** `size` : hauteur en cases. `reach` : distance d'attaque au-delà du contact. */
+    common: { sightRange: 10, reach: 0.3, maxBodyRadius: 0.42, knockbackDecay: 9 },
+    nullPointer: {
+      health: 20,
+      speed: 2.3,
+      chargeSpeed: 4.3,
+      damage: 9,
+      attackInterval: 0.8,
+      radius: 0.28,
+      size: 0.9,
+      /** Entièrement visible en deçà de `visibleWithin`, presque invisible au-delà de `hiddenBeyond`. */
+      visibleWithin: 2.8,
+      hiddenBeyond: 6.5,
+      minVisibility: 0.1,
+    },
+    stackOverflow: {
+      health: 40,
+      speed: 1.9,
+      damage: 8,
+      attackInterval: 0.9,
+      radius: 0.34,
+      size: 0.95,
+      maxGeneration: 2,
+      childScale: 0.74,
+      childSpeedBonus: 0.25,
+    },
+    memoryLeak: {
+      health: 50,
+      speed: 0.85,
+      damage: 12,
+      attackInterval: 1.1,
+      radius: 0.3,
+      size: 0.55,
+      scalePerSecond: 0.014,
+      maxScale: 1.75,
+      healthPerSecond: 1,
+      maxHealth: 130,
+    },
+    concurrentModification: {
+      health: 30,
+      speed: 1.8,
+      damage: 10,
+      attackInterval: 0.9,
+      radius: 0.34,
+      size: 0.8,
+      teleportInterval: 1.6,
+    },
   },
 } as const;

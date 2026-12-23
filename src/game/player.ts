@@ -5,6 +5,7 @@ import { moveWithCollisions } from '../world/collision';
 import type { Grid, Level } from '../world/grid';
 
 export interface Player {
+  health: number;
   position: Vector;
   velocity: Vector;
   /** Direction du regard. 0 : est, π/2 : sud. */
@@ -19,6 +20,7 @@ export interface Player {
 export function createPlayer(start: Level['start']): Player {
   const position = { ...start.position };
   return {
+    health: balance.player.health,
     position,
     velocity: { x: 0, y: 0 },
     angle: start.angle,

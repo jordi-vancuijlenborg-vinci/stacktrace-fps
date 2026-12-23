@@ -7,6 +7,7 @@ export interface Controls {
   /** Rotation au clavier, de -1 (gauche) à 1 (droite). */
   turn: number;
   run: boolean;
+  fire: boolean;
   /** Pixels parcourus par la souris depuis le pas précédent. */
   mouseDeltaX: number;
 }
@@ -17,6 +18,8 @@ export interface InputHandlers {
   onBlur(): void;
   onToggleStats(): void;
   onChangePrecision(): void;
+  onToggleSound(): void;
+  onRestart(): void;
 }
 
 export interface Input {
@@ -38,6 +41,8 @@ const runKeys = ['ShiftLeft', 'ShiftRight'];
 const startKeys = ['Enter', 'NumpadEnter'];
 const statsKey = 'F2';
 const precisionKey = 'KeyP';
+const restartKey = 'KeyR';
+const fireKey = 'Space';
 
 const gameKeys = new Set([
   ...forwardKeys,
@@ -49,7 +54,8 @@ const gameKeys = new Set([
   ...startKeys,
   statsKey,
   precisionKey,
-  'Space',
+  restartKey,
+  fireKey,
 ]);
 
 /** Certains navigateurs envoient parfois un saut de souris aberrant juste après le verrouillage. */
@@ -60,6 +66,9 @@ export function createInput(target: HTMLElement, handlers: InputHandlers): Input
   const listeners = new AbortController();
   const { signal } = listeners;
   let mouseDeltaX = 0;
+  let isMouseFiring = false;
+  /** Retient un appui plus court qu'un pas de simulation. */
+  let hasFireRequest = false;
 
   const isHeld = (codes: readonly string[]): number => (codes.some((code) => held.has(code)) ? 1 : 0);
   const isLocked = (): boolean => document.pointerLockElement === target;
@@ -67,6 +76,8 @@ export function createInput(target: HTMLElement, handlers: InputHandlers): Input
   const releaseAll = (): void => {
     held.clear();
     mouseDeltaX = 0;
+    isMouseFiring = false;
+    hasFireRequest = false;
   };
 
   const requestPointerLock = (): void => {
@@ -80,12 +91,17 @@ export function createInput(target: HTMLElement, handlers: InputHandlers): Input
     'keydown',
     (event) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.target instanceof HTMLButtonElement) return;
       if (gameKeys.has(event.code)) event.preventDefault();
       if (event.repeat) return;
       held.add(event.code);
+      if (event.code === fireKey) hasFireRequest = true;
       if (startKeys.includes(event.code)) handlers.onStart();
       if (event.code === statsKey) handlers.onToggleStats();
       if (event.code === precisionKey) handlers.onChangePrecision();
+      if (event.code === restartKey) handlers.onRestart();
+      // La touche M n'est pas au même endroit en AZERTY et en QWERTY : ici, c'est la lettre qui compte.
+      if (event.key.toLowerCase() === 'm') handlers.onToggleSound();
     },
     { signal },
   );
@@ -99,6 +115,22 @@ export function createInput(target: HTMLElement, handlers: InputHandlers): Input
     { signal },
   );
   target.addEventListener('click', () => handlers.onStart(), { signal });
+  document.addEventListener(
+    'mousedown',
+    (event) => {
+      if (event.button !== 0 || !isLocked()) return;
+      isMouseFiring = true;
+      hasFireRequest = true;
+    },
+    { signal },
+  );
+  document.addEventListener(
+    'mouseup',
+    (event) => {
+      if (event.button === 0) isMouseFiring = false;
+    },
+    { signal },
+  );
   document.addEventListener(
     'mousemove',
     (event) => {
@@ -122,9 +154,11 @@ export function createInput(target: HTMLElement, handlers: InputHandlers): Input
         strafe: isHeld(strafeRightKeys) - isHeld(strafeLeftKeys),
         turn: isHeld(turnRightKeys) - isHeld(turnLeftKeys),
         run: isHeld(runKeys) === 1,
+        fire: hasFireRequest || isMouseFiring || held.has(fireKey),
         mouseDeltaX,
       };
       mouseDeltaX = 0;
+      hasFireRequest = false;
       return controls;
     },
     requestPointerLock,

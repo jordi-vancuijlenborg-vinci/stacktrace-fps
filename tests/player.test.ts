@@ -2,10 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { balance } from '../src/config/balance';
 import type { Controls } from '../src/core/input';
 import { createGame, stepGame } from '../src/game/simulation';
-import { createTestLevel } from './helpers';
+import { advanceGame, createTestLevel, idle, stepSeconds } from './helpers';
 
-const idle: Controls = { forward: 0, strafe: 0, turn: 0, run: false, mouseDeltaX: 0 };
-const step = 1 / balance.simulation.stepsPerSecond;
 const corridor = createTestLevel('####################', '#>.................#', '####################');
 const room = createTestLevel(
   '############',
@@ -17,7 +15,7 @@ const room = createTestLevel(
 
 function runGame(level: typeof corridor, controls: Partial<Controls>, seconds: number) {
   const state = createGame(level);
-  for (let time = 0; time < seconds; time += step) stepGame(state, { ...idle, ...controls }, step);
+  advanceGame(state, controls, seconds);
   return state.player;
 }
 
@@ -43,7 +41,7 @@ describe('déplacement du joueur', () => {
 
   it('tourne à droite avec la souris', () => {
     const state = createGame(room);
-    stepGame(state, { ...idle, mouseDeltaX: 100 }, step);
+    stepGame(state, { ...idle, mouseDeltaX: 100 }, stepSeconds);
     expect(state.player.angle).toBeCloseTo(100 * balance.player.mouseSensitivity);
   });
 
