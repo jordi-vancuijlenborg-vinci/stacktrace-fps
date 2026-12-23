@@ -18,18 +18,35 @@ export const display = {
   /** Rangées minimales par colonne : sur un écran très large, les cellules rétrécissent. */
   minRowsPerColumn: 0.31,
   minCellWidth: 4,
+  effects: {
+    shake: { shot: 0.3, hit: 0.35, kill: 0.75, hurt: 1 },
+    shakeDecay: 8,
+    recoilDecay: 13,
+    flashSeconds: 0.075,
+    /** Vitesse à laquelle le rouge quitte le bord de l'écran. */
+    hurtDecay: 1.7,
+    deathSeconds: 0.65,
+    labelSeconds: 0.7,
+    logSeconds: 4.5,
+    maxLogLines: 5,
+  },
   /** Durée d'affichage d'un message bref, en millisecondes. */
   noticeMs: 1600,
+  /** Délai avant de pouvoir relancer la partie après une mort, en millisecondes. */
+  deathDelayMs: 700,
   /** Nombre maximal de pixels calculés par image, pour rester fluide en 4K. */
   maxPixels: 4_000_000,
   /** Hauteur d'une cellule par rapport à sa largeur. */
   cellAspect: 1.7,
   fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace',
   shadeLevels: 16,
+  /** Part de vert et de bleu gardée dans les rouges. */
+  redFade: 0.17,
   /** Hauteur, en fraction d'écran, d'un mur situé à une case. */
   wallScale: 1.1,
   /** Distance à laquelle la lumière est divisée par deux. */
   lightFalloff: 5.5,
   ambientLight: 0.05,
-  headBob: { heightRows: 0.55, stepLength: 1.5 },
+  /** Hauteur en fraction d'écran, longueur en cases. */
+  headBob: { height: 0.0102, stepLength: 1.5 },
 } as const;

@@ -1,7 +1,7 @@
 import { display } from '../config/display';
 import { castRay, createRayHit } from '../world/raycast';
 import type { Level } from '../world/grid';
-import type { Camera } from './camera';
+import type { Projection } from './camera';
 import { packCell, type CellBuffer } from './cellBuffer';
 import { glyphForLuminance, glyphIndex } from './glyphs';
 import { createTextureMap, sampleTexture } from './textures';
@@ -9,7 +9,8 @@ import { createTextureMap, sampleTexture } from './textures';
 export interface WorldRenderer {
   /** Distance du mur dans chaque colonne, pour masquer les sprites. */
   readonly depths: Float32Array;
-  render(buffer: CellBuffer, camera: Camera, time: number): void;
+  /** `flash` : éclairage du tir, de 0 à 1. */
+  render(buffer: CellBuffer, projection: Projection, time: number, flash: number): void;
 }
 
 const floorGlyphs = { light: glyphIndex('.'), near: glyphIndex(':'), dark: glyphIndex(' ') };
@@ -23,7 +24,7 @@ export function lightAt(distance: number): number {
   return display.ambientLight + (1 - display.ambientLight) / (1 + ratio * ratio);
 }
 
-export function createWorldRenderer(level: Level, columns: number, cellAspect: number): WorldRenderer {
+export function createWorldRenderer(level: Level, columns: number): WorldRenderer {
   const { grid } = level;
   const textures = createTextureMap(grid);
   const depths = new Float32Array(columns);
@@ -31,14 +32,13 @@ export function createWorldRenderer(level: Level, columns: number, cellAspect: n
 
   const renderFlats = (
     buffer: CellBuffer,
-    camera: Camera,
+    { camera, horizon, unitRows }: Projection,
     column: number,
     directionX: number,
     directionY: number,
     wallTop: number,
     wallBottom: number,
-    horizon: number,
-    wallRows: number,
+    boost: number,
   ): void => {
     const { cells, rows } = buffer;
     for (let row = 0; row < rows; row += 1) {
@@ -47,10 +47,10 @@ export function createWorldRenderer(level: Level, columns: number, cellAspect: n
         continue;
       }
       const fromHorizon = row + 0.5 - horizon;
-      const distance = (wallRows * 0.5) / Math.max(0.5, Math.abs(fromHorizon));
+      const distance = (unitRows * 0.5) / Math.max(0.5, Math.abs(fromHorizon));
       const worldX = camera.x + directionX * distance;
       const worldY = camera.y + directionY * distance;
-      const light = lightAt(distance);
+      const light = Math.min(1, lightAt(distance) * boost);
       const index = row * buffer.columns + column;
       const tileX = Math.floor(worldX);
       const tileY = Math.floor(worldY);
@@ -68,13 +68,11 @@ export function createWorldRenderer(level: Level, columns: number, cellAspect: n
 
   return {
     depths,
-    render(buffer, camera, time) {
+    render(buffer, projection, time, flash) {
       const { cells, rows } = buffer;
-      const wallRows = rows * display.wallScale;
-      const halfWidth = columns / 2 / (wallRows * cellAspect);
-      const cos = Math.cos(camera.angle);
-      const sin = Math.sin(camera.angle);
-      const horizon = rows / 2 + camera.pitchRows;
+      const { camera, cos, horizon, sin, unitRows } = projection;
+      const halfWidth = columns / 2 / projection.unitColumns;
+      const boost = 1 + flash * 0.7;
 
       for (let column = 0; column < columns; column += 1) {
         const screenX = ((column + 0.5) / columns) * 2 - 1;
@@ -84,15 +82,15 @@ export function createWorldRenderer(level: Level, columns: number, cellAspect: n
 
         const distance = Math.max(0.05, hit.distance);
         depths[column] = distance;
-        const wallHeight = wallRows / distance;
+        const wallHeight = unitRows / distance;
         const wallTop = horizon - wallHeight / 2;
         const wallBottom = horizon + wallHeight / 2;
-        renderFlats(buffer, camera, column, directionX, directionY, wallTop, wallBottom, horizon, wallRows);
+        renderFlats(buffer, projection, column, directionX, directionY, wallTop, wallBottom, boost);
 
         const cellIndex = hit.cellY * grid.width + hit.cellX;
         const texture = textures[cellIndex];
         if (texture === undefined) continue;
-        const light = Math.max(lightAt(distance) * sideLight[hit.side], texture.glow);
+        const light = Math.min(1, Math.max(lightAt(distance) * sideLight[hit.side], texture.glow) * boost);
         const firstRow = Math.max(0, Math.floor(wallTop));
         const lastRow = Math.min(rows, Math.ceil(wallBottom));
         for (let row = firstRow; row < lastRow; row += 1) {

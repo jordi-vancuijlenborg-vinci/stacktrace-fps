@@ -10,9 +10,10 @@ export const text = {
     controls: [
       'Se déplacer   ZQSD, WASD ou flèches haut et bas',
       'Regarder      souris ou flèches gauche et droite',
+      'Tirer         clic ou Espace',
       'Courir        Maj',
       'Pause         Échap',
-      'Précision     P',
+      'Réglages      P : précision, M : son, R : recommencer',
     ],
   },
   pause: {
@@ -20,6 +21,52 @@ export const text = {
     lines: ['Point d’arrêt atteint. Le bug, lui, continue.'],
     prompt: 'Clique ou appuie sur Entrée pour reprendre l’exécution',
   },
+  death: {
+    title: 'CRASH',
+    prompt: 'Clique ou appuie sur Entrée pour relancer le processus',
+    trace: (killer: string) => [
+      `Exception in thread "stagiaire" ${killer}`,
+      '    at Stagiaire.corrigerUnPetitBug(Ticket4217.java:1)',
+      '    at Microservice.appelerUnMicroservice(Microservice.java:404)',
+      '    at Equipe.direQueCaMarchaitHier(Standup.java:9)',
+    ],
+    stats: (kills: number, shots: number, accuracy: number) =>
+      `Bugs corrigés : ${kills}   console.log laissés dans le code : ${shots}   utiles : ${accuracy} %`,
+  },
+  cleared: ['Aucun bug connu. Ne dis surtout pas ça à voix haute.', 'R pour tous les réintroduire'],
+  hud: {
+    health: 'VIE',
+    weapon: 'console.log()',
+    ammo: 'munitions : infinies, hélas',
+    bugs: (count: number) => `BUGS OUVERTS : ${count}`,
+  },
+  enemies: {
+    nullPointer: 'NullPointerException',
+    stackOverflow: 'StackOverflowError',
+    memoryLeak: 'MemoryLeak',
+    concurrentModification: 'ConcurrentModificationException',
+  },
+  log: {
+    thrown: (name: string) => `[levée]   ${name}`,
+    fixed: (name: string) => `[corrigé] ${name}`,
+    split: '[récursion] StackOverflowError appelle StackOverflowError',
+  },
+  /** Ce qu'affiche `console.log` là où il touche. */
+  consoleOutputs: [
+    'ici',
+    'ici 2',
+    'ICI !!!',
+    'undefined',
+    'NaN',
+    'null',
+    '[object Object]',
+    'test',
+    'coucou',
+    'ça passe ici',
+    'pourquoi',
+    'à supprimer',
+  ],
+  sound: { on: 'son : activé', off: 'son : coupé' },
   precision: {
     label: 'Précision de l’image',
     key: 'P pour changer',

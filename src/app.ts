@@ -1,24 +1,38 @@
 import { balance } from './config/balance';
 import { display } from './config/display';
+import { createSound } from './audio/sound';
 import { createFixedStepper } from './core/fixedStep';
 import { createInput } from './core/input';
 import { loadSettings, nextPrecision, saveSettings } from './core/settings';
-import { createGame, stepGame, type GameState } from './game/simulation';
-import { createCamera } from './render/camera';
-import { dimBuffer, readText } from './render/cellBuffer';
+import { createGame, stepGame, takeEvents, type GameState } from './game/simulation';
+import { createCamera, createProjection } from './render/camera';
+import { dimBuffer, drawHurtBorder, readText } from './render/cellBuffer';
+import {
+  createEffects,
+  drawLabels,
+  handleEvent,
+  shakeCamera,
+  stepEffects,
+  type Effects,
+} from './render/effects';
 import {
   drawCrosshair,
+  drawDeathOverlay,
+  drawHud,
+  drawNotice,
   drawPauseOverlay,
-  drawPrecisionNotice,
   drawStartOverlay,
   drawStats,
+  getPrecisionNotice,
 } from './render/overlay';
+import { renderScene } from './render/sceneRenderer';
 import { createScreen, type Screen } from './render/screen';
 import { createWorldRenderer, type WorldRenderer } from './render/worldRenderer';
+import { text } from './text/fr';
 import { parseLevel } from './world/grid';
 import { microservices } from './world/levels/microservices';
 
-export type Phase = 'start' | 'playing' | 'paused';
+export type Phase = 'start' | 'playing' | 'paused' | 'dead';
 
 export interface Game {
   readonly state: GameState;
@@ -33,15 +47,20 @@ export function mountGame(container: HTMLElement): Game {
   const worldCanvas = document.createElement('canvas');
   const interfaceCanvas = document.createElement('canvas');
   interfaceCanvas.className = 'interface';
-  container.append(worldCanvas, interfaceCanvas);
+  const soundButton = document.createElement('button');
+  soundButton.type = 'button';
+  container.append(worldCanvas, interfaceCanvas, soundButton);
 
   const level = parseLevel(microservices);
-  const state = createGame(level);
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let phase: Phase = 'start';
   const settings = loadSettings();
+  const sound = createSound(settings.isMuted);
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let state = createGame(level);
+  let effects: Effects = createEffects();
+  let phase: Phase = 'start';
+  let phaseStartedAt = performance.now();
   let areStatsVisible = false;
-  let noticeUntil = 0;
+  let notice = { content: '', until: 0 };
   let worldScreen: Screen;
   let interfaceScreen: Screen;
   let worldRenderer: WorldRenderer;
@@ -53,7 +72,7 @@ export function mountGame(container: HTMLElement): Game {
       targetColumns: display.precisionColumns[settings.precision],
       isTransparent: false,
     });
-    worldRenderer = createWorldRenderer(level, worldScreen.buffer.columns, worldScreen.cellAspect);
+    worldRenderer = createWorldRenderer(level, worldScreen.buffer.columns);
   };
   const resize = (): void => {
     resizeWorld();
@@ -66,18 +85,44 @@ export function mountGame(container: HTMLElement): Game {
   };
   resize();
 
-  const pause = (): void => {
-    if (phase !== 'playing') return;
-    phase = 'paused';
+  const setPhase = (next: Phase): void => {
+    phase = next;
+    phaseStartedAt = performance.now();
+    // Pendant la partie, la souris est capturée : le bouton ne serait pas cliquable.
+    soundButton.hidden = next === 'playing';
     input.releaseAll();
+    stepper.reset();
   };
+  const restart = (): void => {
+    state = createGame(level);
+    effects = createEffects();
+    setPhase('playing');
+  };
+  const pause = (): void => {
+    if (phase === 'playing') setPhase('paused');
+  };
+  const showNotice = (content: string): void => {
+    notice = { content, until: performance.now() + display.noticeMs };
+  };
+  const updateSoundButton = (): void => {
+    soundButton.textContent = settings.isMuted ? text.sound.off : text.sound.on;
+    soundButton.setAttribute('aria-pressed', String(settings.isMuted));
+  };
+  const toggleSound = (): void => {
+    settings.isMuted = !settings.isMuted;
+    saveSettings(settings);
+    sound.setMuted(settings.isMuted);
+    updateSoundButton();
+    showNotice(settings.isMuted ? text.sound.off : text.sound.on);
+  };
+
   const input = createInput(worldCanvas, {
     onStart() {
-      if (phase !== 'playing') {
-        input.releaseAll();
-        stepper.reset();
-        phase = 'playing';
-      }
+      // Évite de relancer par accident quand on meurt en plein tir.
+      if (phase === 'dead' && performance.now() - phaseStartedAt < display.deathDelayMs) return;
+      if (phase === 'dead') restart();
+      else if (phase !== 'playing') setPhase('playing');
+      sound.unlock();
       input.requestPointerLock();
     },
     onPointerLockLost: pause,
@@ -89,8 +134,17 @@ export function mountGame(container: HTMLElement): Game {
       settings.precision = nextPrecision(settings.precision);
       saveSettings(settings);
       resizeWorld();
-      noticeUntil = performance.now() + display.noticeMs;
+      showNotice(getPrecisionNotice(settings.precision));
     },
+    onToggleSound: toggleSound,
+    onRestart() {
+      if (phase === 'playing') restart();
+    },
+  });
+  updateSoundButton();
+  soundButton.addEventListener('click', () => {
+    toggleSound();
+    soundButton.blur();
   });
 
   const { maxStepsPerFrame, stepsPerSecond } = balance.simulation;
@@ -105,27 +159,49 @@ export function mountGame(container: HTMLElement): Game {
   let blend = 1;
   let animationFrame = 0;
 
+  const advance = (seconds: number): void => {
+    if (phase === 'playing') blend = stepper.advance(seconds);
+    for (const event of takeEvents(state)) {
+      handleEvent(effects, event, state.player.position);
+      sound.play(event, state.player);
+    }
+    if (phase === 'playing' || phase === 'dead') stepEffects(effects, Math.min(seconds, 0.1));
+    if (phase === 'playing' && state.killer !== null) setPhase('dead');
+  };
+
   const renderFrame = (now: number): void => {
     animationFrame = requestAnimationFrame(renderFrame);
     const interval = now - previousTime;
     previousTime = now;
     smoothedInterval += (interval - smoothedInterval) * 0.05;
-
     const startedAt = performance.now();
-    if (phase === 'playing') blend = stepper.advance(interval / 1000);
-    const { buffer } = worldScreen;
+    advance(interval / 1000);
+
+    const { buffer, cellAspect } = worldScreen;
     const interfaceBuffer = interfaceScreen.buffer;
     interfaceBuffer.cells.fill(0);
-    const camera = createCamera(state.player, blend, reducedMotion.matches);
-    worldRenderer.render(buffer, camera, state.time);
+    const isStill = reducedMotion.matches;
+    const steady = createCamera(state.player, blend, isStill);
+    const camera = isStill ? steady : shakeCamera(steady, effects, now / 1000);
+    renderScene(buffer, cellAspect, worldRenderer, state, effects, camera, blend);
+    drawHurtBorder(buffer, effects.hurt);
+
     if (phase === 'playing') {
+      const { columns, rows } = interfaceBuffer;
+      drawLabels(
+        interfaceBuffer,
+        createProjection(camera, columns, rows, interfaceScreen.cellAspect),
+        effects,
+      );
       drawCrosshair(interfaceBuffer);
-      if (now < noticeUntil) drawPrecisionNotice(interfaceBuffer, settings.precision);
+      drawHud(interfaceBuffer, state, effects.log);
     } else {
       dimBuffer(buffer, 0.3);
-      const drawMenu = phase === 'start' ? drawStartOverlay : drawPauseOverlay;
-      drawMenu(interfaceBuffer, settings.precision, now / 1000);
+      if (phase === 'start') drawStartOverlay(interfaceBuffer, settings.precision, now / 1000);
+      if (phase === 'paused') drawPauseOverlay(interfaceBuffer, settings.precision, now / 1000);
+      if (phase === 'dead') drawDeathOverlay(interfaceBuffer, state, now / 1000);
     }
+    if (phase === 'playing' && now < notice.until) drawNotice(interfaceBuffer, notice.content);
     if (areStatsVisible) drawStats(interfaceBuffer, 1000 / smoothedInterval, frameMs, drawnCells);
     drawnCells = worldScreen.present();
     interfaceScreen.present();
@@ -137,7 +213,9 @@ export function mountGame(container: HTMLElement): Game {
   resizeObserver.observe(container);
 
   return {
-    state,
+    get state() {
+      return state;
+    },
     get phase() {
       return phase;
     },
@@ -146,8 +224,10 @@ export function mountGame(container: HTMLElement): Game {
       cancelAnimationFrame(animationFrame);
       resizeObserver.disconnect();
       input.dispose();
+      sound.dispose();
       worldCanvas.remove();
       interfaceCanvas.remove();
+      soundButton.remove();
     },
   };
 }

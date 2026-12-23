@@ -1,0 +1,146 @@
+import { clamp, lerp } from '../core/math';
+import { enemySize } from '../game/enemies/enemy';
+import { nullPointerVisibility } from '../game/enemies/nullPointer';
+import type { EnemyKind } from '../game/enemies/types';
+import type { GameState } from '../game/simulation';
+import { createProjection, getStride, projectPoint, type Camera, type Projection } from './camera';
+import type { CellBuffer } from './cellBuffer';
+import { drawParticles, type Effects } from './effects';
+import { blitSprite } from './sprites/blitSprite';
+import { createEnemyModels } from './sprites/enemyModels';
+import type { SpriteFrame } from './sprites/painter';
+import { createWeaponModel } from './sprites/weaponModel';
+import { lightAt, type WorldRenderer } from './worldRenderer';
+
+const models = createEnemyModels();
+const weapon = createWeaponModel();
+const attackSeconds = 0.22;
+const hurtSeconds = 0.07;
+/** Les bugs luisent un peu : on doit toujours pouvoir les distinguer du décor. */
+const enemyGlow = 0.72;
+
+interface VisibleSprite {
+  frame: SpriteFrame;
+  depth: number;
+  x: number;
+  y: number;
+  size: number;
+  visibility: number;
+  dissolve: number;
+  isFlashing: boolean;
+  seed: number;
+}
+
+/** Dessine le décor, les ennemis du plus loin au plus proche, les éclats, puis l'arme. */
+export function renderScene(
+  buffer: CellBuffer,
+  cellAspect: number,
+  world: WorldRenderer,
+  state: GameState,
+  effects: Effects,
+  camera: Camera,
+  blend: number,
+): void {
+  const projection = createProjection(camera, buffer.columns, buffer.rows, cellAspect);
+  world.render(buffer, projection, state.time, effects.flash);
+  for (const sprite of collectSprites(state, effects, projection, blend)) {
+    drawSprite(buffer, projection, world.depths, sprite, effects.flash);
+  }
+  drawParticles(buffer, projection, world.depths, effects);
+  drawWeapon(buffer, cellAspect, state, effects, blend);
+}
+
+function collectSprites(
+  state: GameState,
+  effects: Effects,
+  projection: Projection,
+  blend: number,
+): VisibleSprite[] {
+  const sprites: VisibleSprite[] = [];
+  const shimmer = Math.floor(state.time * 14);
+  const add = (
+    kind: EnemyKind,
+    x: number,
+    y: number,
+    details: Pick<VisibleSprite, 'frame' | 'size'> & Partial<VisibleSprite>,
+  ): void => {
+    const { depth } = projectPoint(projection, x, y, 0);
+    if (depth < 0.2) return;
+    const base = kind === 'nullPointer' ? nullPointerVisibility(depth) : 1;
+    sprites.push({ visibility: base, dissolve: 0, isFlashing: false, seed: shimmer, ...details, depth, x, y });
+  };
+
+  for (const enemy of state.enemies) {
+    const model = models[enemy.kind];
+    const pace = enemy.isAwake ? 9 : 3;
+    const step = Math.floor(enemy.age * pace + enemy.id * 1.7) % model.walk.length;
+    const isAttacking = enemy.sinceAttack < attackSeconds;
+    const frame = isAttacking ? model.attack : (model.walk[step] ?? model.attack);
+    const isFlashing = enemy.sinceHurt < hurtSeconds;
+    const size = enemySize(enemy) * (isAttacking ? 1.12 : 1);
+    add(
+      enemy.kind,
+      lerp(enemy.previousPosition.x, enemy.position.x, blend),
+      lerp(enemy.previousPosition.y, enemy.position.y, blend),
+      isFlashing ? { frame, size, isFlashing, visibility: 1 } : { frame, size },
+    );
+    // L'autre position de l'exception concurrente apparaît comme un reflet instable.
+    if (enemy.twin !== null) add(enemy.kind, enemy.twin.x, enemy.twin.y, { frame, size, visibility: 0.28 });
+  }
+  for (const { age, kind, life, position, size } of effects.remains) {
+    const progress = clamp(age / life, 0, 1);
+    add(kind, position.x, position.y, {
+      frame: models[kind].attack,
+      size: size * (1 - progress * 0.45),
+      dissolve: progress,
+      visibility: 1,
+      seed: 1,
+    });
+  }
+  return sprites.sort((first, second) => second.depth - first.depth);
+}
+
+function drawSprite(
+  buffer: CellBuffer,
+  projection: Projection,
+  depths: Float32Array,
+  sprite: VisibleSprite,
+  flash: number,
+): void {
+  const { depth, size } = sprite;
+  const feet = projectPoint(projection, sprite.x, sprite.y, 0);
+  blitSprite(buffer, sprite.frame, {
+    centerColumn: feet.column,
+    bottomRow: feet.row,
+    columns: (projection.unitColumns * size) / depth,
+    rows: (projection.unitRows * size) / depth,
+    light: Math.min(1, Math.max(enemyGlow, lightAt(depth)) + flash * 0.3),
+    occlusion: { depths, depth },
+    visibility: sprite.visibility,
+    dissolve: sprite.dissolve,
+    isFlashing: sprite.isFlashing,
+    seed: sprite.seed,
+  });
+}
+
+function drawWeapon(
+  buffer: CellBuffer,
+  cellAspect: number,
+  state: GameState,
+  effects: Effects,
+  blend: number,
+): void {
+  if (state.killer !== null) return;
+  const { recoil } = effects;
+  const stride = getStride(state.player, blend);
+  const rows = buffer.rows * 0.54 * (1 + recoil * 0.1);
+  const swayX = Math.cos(stride.phase / 2) * stride.strength * buffer.rows * 0.03;
+  const swayY = Math.abs(Math.sin(stride.phase / 2)) * stride.strength * buffer.rows * 0.022;
+  blitSprite(buffer, effects.flash > 0 ? weapon.firing : weapon.idle, {
+    centerColumn: buffer.columns / 2 + swayX * cellAspect,
+    bottomRow: buffer.rows * (1.03 + recoil * 0.075) + swayY,
+    columns: rows * cellAspect,
+    rows,
+    light: Math.min(1, 0.85 + effects.flash * 0.15),
+  });
+}
