@@ -66,7 +66,12 @@ export const text = {
     'pourquoi',
     'à supprimer',
   ],
-  sound: { on: 'son : activé', off: 'son : coupé' },
+  sound: {
+    mute: 'Couper le son',
+    unmute: 'Remettre le son',
+    volume: 'Volume',
+    describe: (volume: number) => (volume === 0 ? 'Son coupé' : `Son : ${volume} %`),
+  },
   precision: {
     label: 'Précision de l’image',
     key: 'P pour changer',

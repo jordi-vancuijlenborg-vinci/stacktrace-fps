@@ -26,24 +26,84 @@ body {
   pointer-events: none;
 }
 
-#game button {
+#game .sound {
   position: fixed;
   top: 1rem;
   right: 1rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #a3a3a3;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.25rem 0.75rem 0.25rem 0.25rem;
+  border: 1px solid #5f5f5f;
   background: #000;
   color: #fff;
   font: 0.875rem ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+#game .sound[hidden] {
+  display: none;
+}
+
+#game .sound button {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
   cursor: pointer;
 }
 
-#game button:hover,
-#game button:focus-visible {
-  background: #fff;
-  color: #000;
+#game .sound button:hover {
+  color: #a3a3a3;
 }
 
-#game button[hidden] {
+#game .sound :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+#game .sound output {
+  min-width: 5ch;
+  text-align: right;
+}
+
+/* Le haut-parleur : une onde, deux ondes, ou barré. */
+#game .sound .slash-gap {
+  stroke: #000;
+  stroke-width: 5;
+}
+
+#game .sound:not([data-level='muted']) :is(.slash, .slash-gap),
+#game .sound[data-level='low'] .wave-high,
+#game .sound[data-level='muted'] :is(.wave-low, .wave-high) {
   display: none;
+}
+
+#game .sound input {
+  width: 8rem;
+  height: 2.25rem;
+  margin: 0;
+  appearance: none;
+  background: linear-gradient(to right, #fff var(--level), #5f5f5f var(--level)) center / 100% 2px no-repeat;
+  cursor: pointer;
+}
+
+#game .sound input::-webkit-slider-thumb {
+  width: 0.5rem;
+  height: 1.125rem;
+  appearance: none;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+}
+
+#game .sound input::-moz-range-thumb {
+  width: 0.5rem;
+  height: 1.125rem;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
 }

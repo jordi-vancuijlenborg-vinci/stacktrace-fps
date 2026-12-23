@@ -4,7 +4,10 @@ import type { GameEvent } from '../game/events';
 export interface Sound {
   /** À appeler lors d'une action du joueur : les navigateurs refusent le son avant. */
   unlock(): void;
-  setMuted(isMuted: boolean): void;
+  /** Volume de 0 à 100. */
+  setVolume(volume: number): void;
+  /** Bref signal, pour juger du volume choisi. */
+  playPreview(): void;
   play(event: GameEvent, listener: { position: Vector; angle: number }): void;
   dispose(): void;
 }
@@ -26,14 +29,19 @@ interface Noise {
   volume: number;
 }
 
-const masterVolume = 0.32;
+const loudest = 0.5;
+
+/** L'oreille perçoit le volume de façon non linéaire : le carré rend le curseur régulier. */
+function gainFor(volume: number): number {
+  return loudest * (volume / 100) ** 2;
+}
 
 /** Tous les sons sont calculés à la volée : aucun fichier audio. */
-export function createSound(isInitiallyMuted: boolean): Sound {
+export function createSound(initialVolume: number): Sound {
   let context: AudioContext | null = null;
   let master: GainNode | null = null;
   let noiseBuffer: AudioBuffer | null = null;
-  let isMuted = isInitiallyMuted;
+  let volume = initialVolume;
 
   const unlock = (): void => {
     if (context === null) {
@@ -41,7 +49,7 @@ export function createSound(isInitiallyMuted: boolean): Sound {
       context = new AudioContext();
       const compressor = context.createDynamicsCompressor();
       master = context.createGain();
-      master.gain.value = isMuted ? 0 : masterVolume;
+      master.gain.value = gainFor(volume);
       master.connect(compressor).connect(context.destination);
       noiseBuffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
       const samples = noiseBuffer.getChannelData(0);
@@ -104,12 +112,16 @@ export function createSound(isInitiallyMuted: boolean): Sound {
 
   return {
     unlock,
-    setMuted(value) {
-      isMuted = value;
-      if (context !== null) master?.gain.setTargetAtTime(value ? 0 : masterVolume, context.currentTime, 0.01);
+    setVolume(value) {
+      volume = value;
+      if (context !== null) master?.gain.setTargetAtTime(gainFor(value), context.currentTime, 0.01);
+    },
+    playPreview() {
+      if (volume === 0 || master === null) return;
+      playTone(master, { type: 'square', from: 420, to: 210, seconds: 0.12, volume: 0.42 });
     },
     play(event, listener) {
-      if (isMuted || context === null || master === null) return;
+      if (volume === 0 || context === null || master === null) return;
       const place = event.type === 'enemyTeleported' ? event.to : 'position' in event ? event.position : null;
       const output = place === null ? master : createSpatialOutput(place, listener);
       if (output === null) return;
