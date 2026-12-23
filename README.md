@@ -23,7 +23,8 @@ Puis ouvre <http://localhost:5173>.
 | Courir | Maj |
 | Pause | Échap |
 | Précision de l'image | P |
-| Son | M |
+| Couper ou remettre le son | M, ou le haut-parleur des menus |
+| Volume, de 0 à 100 % | curseur des menus |
 | Recommencer | R |
 
 ## Les bugs
