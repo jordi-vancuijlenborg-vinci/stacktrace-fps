@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { display, type Precision } from '../src/config/display';
-import { nextPrecision, parseSettings } from '../src/core/settings';
+import { audibleVolume, changeVolume, nextPrecision, parseSettings } from '../src/core/settings';
 
 describe('réglages', () => {
   it('relit une précision enregistrée', () => {
@@ -11,6 +11,26 @@ describe('réglages', () => {
     for (const stored of [null, '', '{', 'null', '42', '{"precision":"8K"}', '{"precision":3}']) {
       expect(parseSettings(stored).precision).toBe(display.defaultPrecision);
     }
+  });
+
+  it('relit le volume et ignore une valeur hors limites', () => {
+    expect(parseSettings('{"volume":35,"isMuted":true}')).toMatchObject({ volume: 35, isMuted: true });
+    const { volume } = parseSettings(null);
+    for (const stored of ['{"volume":0}', '{"volume":-5}', '{"volume":250}', '{"volume":"fort"}']) {
+      expect(parseSettings(stored).volume).toBe(volume);
+    }
+  });
+
+  it('coupe le son à zéro, puis rend le volume précédent', () => {
+    const settings = parseSettings('{"volume":60}');
+    changeVolume(settings, 0);
+    expect(settings).toMatchObject({ volume: 60, isMuted: true });
+    expect(audibleVolume(settings)).toBe(0);
+    settings.isMuted = false;
+    expect(audibleVolume(settings)).toBe(60);
+    settings.isMuted = true;
+    changeVolume(settings, 25);
+    expect(audibleVolume(settings)).toBe(25);
   });
 
   it('passe par toutes les précisions avant de revenir au départ', () => {

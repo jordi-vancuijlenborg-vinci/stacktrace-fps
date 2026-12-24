@@ -3,7 +3,7 @@ import { display } from './config/display';
 import { createSound } from './audio/sound';
 import { createFixedStepper } from './core/fixedStep';
 import { createInput } from './core/input';
-import { loadSettings, nextPrecision, saveSettings } from './core/settings';
+import { audibleVolume, loadSettings, nextPrecision, saveSettings } from './core/settings';
 import { createGame, stepGame, takeEvents, type GameState } from './game/simulation';
 import { createCamera, createProjection } from './render/camera';
 import { dimBuffer, drawHurtBorder, readText } from './render/cellBuffer';
@@ -29,6 +29,7 @@ import { renderScene } from './render/sceneRenderer';
 import { createScreen, type Screen } from './render/screen';
 import { createWorldRenderer, type WorldRenderer } from './render/worldRenderer';
 import { text } from './text/fr';
+import { createSoundControl } from './ui/soundControl';
 import { parseLevel } from './world/grid';
 import { microservices } from './world/levels/microservices';
 
@@ -47,13 +48,11 @@ export function mountGame(container: HTMLElement): Game {
   const worldCanvas = document.createElement('canvas');
   const interfaceCanvas = document.createElement('canvas');
   interfaceCanvas.className = 'interface';
-  const soundButton = document.createElement('button');
-  soundButton.type = 'button';
-  container.append(worldCanvas, interfaceCanvas, soundButton);
+  container.append(worldCanvas, interfaceCanvas);
 
   const level = parseLevel(microservices);
   const settings = loadSettings();
-  const sound = createSound(settings.isMuted);
+  const sound = createSound(audibleVolume(settings));
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let state = createGame(level);
   let effects: Effects = createEffects();
@@ -88,8 +87,8 @@ export function mountGame(container: HTMLElement): Game {
   const setPhase = (next: Phase): void => {
     phase = next;
     phaseStartedAt = performance.now();
-    // Pendant la partie, la souris est capturée : le bouton ne serait pas cliquable.
-    soundButton.hidden = next === 'playing';
+    // Pendant la partie, la souris est capturée : le réglage ne serait pas cliquable.
+    soundControl.setHidden(next === 'playing');
     input.releaseAll();
     stepper.reset();
   };
@@ -104,17 +103,24 @@ export function mountGame(container: HTMLElement): Game {
   const showNotice = (content: string): void => {
     notice = { content, until: performance.now() + display.noticeMs };
   };
-  const updateSoundButton = (): void => {
-    soundButton.textContent = settings.isMuted ? text.sound.off : text.sound.on;
-    soundButton.setAttribute('aria-pressed', String(settings.isMuted));
-  };
   const toggleSound = (): void => {
     settings.isMuted = !settings.isMuted;
     saveSettings(settings);
-    sound.setMuted(settings.isMuted);
-    updateSoundButton();
-    showNotice(settings.isMuted ? text.sound.off : text.sound.on);
+    sound.setVolume(audibleVolume(settings));
+    soundControl.refresh();
+    showNotice(text.sound.describe(audibleVolume(settings)));
   };
+  const soundControl = createSoundControl(container, settings, {
+    onToggle: toggleSound,
+    onChange() {
+      sound.unlock();
+      sound.setVolume(audibleVolume(settings));
+    },
+    onCommit() {
+      saveSettings(settings);
+      sound.playPreview();
+    },
+  });
 
   const input = createInput(worldCanvas, {
     onStart() {
@@ -140,11 +146,6 @@ export function mountGame(container: HTMLElement): Game {
     onRestart() {
       if (phase === 'playing') restart();
     },
-  });
-  updateSoundButton();
-  soundButton.addEventListener('click', () => {
-    toggleSound();
-    soundButton.blur();
   });
 
   const { maxStepsPerFrame, stepsPerSecond } = balance.simulation;
@@ -227,7 +228,7 @@ export function mountGame(container: HTMLElement): Game {
       sound.dispose();
       worldCanvas.remove();
       interfaceCanvas.remove();
-      soundButton.remove();
+      soundControl.dispose();
     },
   };
 }

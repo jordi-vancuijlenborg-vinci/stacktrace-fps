@@ -91,7 +91,9 @@ export function createInput(target: HTMLElement, handlers: InputHandlers): Input
     'keydown',
     (event) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      // Un bouton ou un curseur sélectionné garde ses propres touches.
       if (event.target instanceof HTMLButtonElement) return;
+      if (event.target instanceof HTMLInputElement && event.code.startsWith('Arrow')) return;
       if (gameKeys.has(event.code)) event.preventDefault();
       if (event.repeat) return;
       held.add(event.code);

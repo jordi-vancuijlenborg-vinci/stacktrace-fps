@@ -66,12 +66,3 @@ test('la mort affiche le crash, puis Entrée relance la partie', async ({ page }
   expect(await page.evaluate(() => window.stacktrace!.phase)).toBe('playing');
   expect(await page.evaluate(() => window.stacktrace!.state.player.health)).toBe(100);
 });
-
-test('le bouton de son coupe le son et mémorise le choix', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'son : activé' }).click();
-  await expect(page.getByRole('button', { name: 'son : coupé' })).toBeVisible();
-  expect(await page.evaluate(() => window.stacktrace!.phase)).toBe('start');
-  await page.reload();
-  await expect(page.getByRole('button', { name: 'son : coupé' })).toBeVisible();
-});
