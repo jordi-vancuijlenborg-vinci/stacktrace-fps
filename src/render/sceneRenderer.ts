@@ -1,23 +1,25 @@
+import { display } from '../config/display';
 import { clamp, lerp } from '../core/math';
 import { enemySize } from '../game/enemies/enemy';
 import { nullPointerVisibility } from '../game/enemies/nullPointer';
-import type { EnemyKind } from '../game/enemies/types';
 import type { GameState } from '../game/simulation';
 import { createProjection, getStride, projectPoint, type Camera, type Projection } from './camera';
-import type { CellBuffer } from './cellBuffer';
+import { tints, type CellBuffer, type Tint } from './cellBuffer';
 import { drawParticles, type Effects } from './effects';
 import { blitSprite } from './sprites/blitSprite';
 import { createEnemyModels } from './sprites/enemyModels';
 import type { SpriteFrame } from './sprites/painter';
+import { createHealthModel } from './sprites/pickupModels';
 import { createWeaponModel } from './sprites/weaponModel';
 import { lightAt, type WorldRenderer } from './worldRenderer';
 
 const models = createEnemyModels();
+const healthModel = createHealthModel();
 const weapon = createWeaponModel();
 const attackSeconds = 0.22;
 const hurtSeconds = 0.07;
-/** Les bugs luisent un peu : on doit toujours pouvoir les distinguer du décor. */
-const enemyGlow = 0.72;
+/** Bugs et soins luisent un peu : on doit toujours pouvoir les distinguer du décor. */
+const spriteGlow = 0.72;
 
 interface VisibleSprite {
   frame: SpriteFrame;
@@ -25,6 +27,9 @@ interface VisibleSprite {
   x: number;
   y: number;
   size: number;
+  /** Hauteur au-dessus du sol. */
+  elevation: number;
+  tint: Tint;
   visibility: number;
   dissolve: number;
   isFlashing: boolean;
@@ -59,15 +64,14 @@ function collectSprites(
   const sprites: VisibleSprite[] = [];
   const shimmer = Math.floor(state.time * 14);
   const add = (
-    kind: EnemyKind,
     x: number,
     y: number,
     details: Pick<VisibleSprite, 'frame' | 'size'> & Partial<VisibleSprite>,
   ): void => {
     const { depth } = projectPoint(projection, x, y, 0);
     if (depth < 0.2) return;
-    const base = kind === 'nullPointer' ? nullPointerVisibility(depth) : 1;
-    sprites.push({ visibility: base, dissolve: 0, isFlashing: false, seed: shimmer, ...details, depth, x, y });
+    const defaults = { elevation: 0, tint: tints.red, visibility: 1, dissolve: 0, isFlashing: false, seed: shimmer };
+    sprites.push({ ...defaults, ...details, depth, x, y });
   };
 
   for (const enemy of state.enemies) {
@@ -78,23 +82,34 @@ function collectSprites(
     const frame = isAttacking ? model.attack : (model.walk[step] ?? model.attack);
     const isFlashing = enemy.sinceHurt < hurtSeconds;
     const size = enemySize(enemy) * (isAttacking ? 1.12 : 1);
-    add(
-      enemy.kind,
-      lerp(enemy.previousPosition.x, enemy.position.x, blend),
-      lerp(enemy.previousPosition.y, enemy.position.y, blend),
-      isFlashing ? { frame, size, isFlashing, visibility: 1 } : { frame, size },
-    );
+    const x = lerp(enemy.previousPosition.x, enemy.position.x, blend);
+    const y = lerp(enemy.previousPosition.y, enemy.position.y, blend);
+    const isHidden = enemy.kind === 'nullPointer' && !isFlashing;
+    const visibility = isHidden ? nullPointerVisibility(projectPoint(projection, x, y, 0).depth) : 1;
+    add(x, y, { frame, size, isFlashing, visibility });
     // L'autre position de l'exception concurrente apparaît comme un reflet instable.
-    if (enemy.twin !== null) add(enemy.kind, enemy.twin.x, enemy.twin.y, { frame, size, visibility: 0.28 });
+    if (enemy.twin !== null) add(enemy.twin.x, enemy.twin.y, { frame, size, visibility: 0.28 });
   }
   for (const { age, kind, life, position, size } of effects.remains) {
     const progress = clamp(age / life, 0, 1);
-    add(kind, position.x, position.y, {
+    add(position.x, position.y, {
       frame: models[kind].attack,
       size: size * (1 - progress * 0.45),
       dissolve: progress,
-      visibility: 1,
       seed: 1,
+    });
+  }
+  const { elevation, hover, size, turnsPerSecond } = display.pickups;
+  for (const { id, position } of state.pickups) {
+    // Un tour complet passe deux fois par la même suite d'images.
+    const turn = state.time * turnsPerSecond * 2 + id * 0.3;
+    const frame = healthModel[Math.floor((turn % 1) * healthModel.length)];
+    if (frame === undefined) continue;
+    add(position.x, position.y, {
+      frame,
+      size,
+      elevation: elevation + Math.sin(state.time * 2.4 + id) * hover,
+      tint: tints.green,
     });
   }
   return sprites.sort((first, second) => second.depth - first.depth);
@@ -108,13 +123,14 @@ function drawSprite(
   flash: number,
 ): void {
   const { depth, size } = sprite;
-  const feet = projectPoint(projection, sprite.x, sprite.y, 0);
+  const feet = projectPoint(projection, sprite.x, sprite.y, sprite.elevation);
   blitSprite(buffer, sprite.frame, {
     centerColumn: feet.column,
     bottomRow: feet.row,
     columns: (projection.unitColumns * size) / depth,
     rows: (projection.unitRows * size) / depth,
-    light: Math.min(1, Math.max(enemyGlow, lightAt(depth)) + flash * 0.3),
+    tint: sprite.tint,
+    light: Math.min(1, Math.max(spriteGlow, lightAt(depth)) + flash * 0.3),
     occlusion: { depths, depth },
     visibility: sprite.visibility,
     dissolve: sprite.dissolve,
@@ -141,6 +157,7 @@ function drawWeapon(
     bottomRow: buffer.rows * (1.03 + recoil * 0.075) + swayY,
     columns: rows * cellAspect,
     rows,
+    tint: tints.gray,
     light: Math.min(1, 0.85 + effects.flash * 0.15),
   });
 }

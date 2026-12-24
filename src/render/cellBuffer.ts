@@ -3,7 +3,7 @@ import { glyphIndex, glyphs } from './glyphs';
 
 /**
  * Grille de caractères à afficher. Chaque cellule regroupe un glyphe (bits 0 à 7),
- * une luminosité (bits 8 à 11) et une teinte (bit 12).
+ * une luminosité (bits 8 à 11) et une teinte (bits 12 et 13).
  */
 export interface CellBuffer {
   readonly columns: number;
@@ -11,8 +11,8 @@ export interface CellBuffer {
   readonly cells: Uint16Array;
 }
 
-/** Le jeu est monochrome. Le rouge est réservé aux bugs et au danger. */
-export const tints = { gray: 0, red: 1 } as const;
+/** Le jeu est monochrome. Le rouge est réservé aux bugs et au danger, le vert aux soins. */
+export const tints = { gray: 0, red: 1, green: 2 } as const;
 export type Tint = (typeof tints)[keyof typeof tints];
 
 const brightest = display.shadeLevels - 1;
@@ -68,8 +68,8 @@ export function dimBuffer(buffer: CellBuffer, factor: number): void {
   }
 }
 
-/** Rougit les bords de l'image. `strength` va de 0 à 1. */
-export function drawHurtBorder(buffer: CellBuffer, strength: number): void {
+/** Teinte les bords de l'image, pour une blessure ou un soin. `strength` va de 0 à 1. */
+export function drawTintedBorder(buffer: CellBuffer, strength: number, tint: Tint): void {
   if (strength <= 0) return;
   const { cells, columns, rows } = buffer;
   const glyph = glyphIndex(':');
@@ -81,7 +81,7 @@ export function drawHurtBorder(buffer: CellBuffer, strength: number): void {
       if (edge <= 0) continue;
       const cell = cells[row * columns + column] ?? 0;
       const brightness = Math.max(((cell >> 8) & 15) / brightest, Math.min(0.8, edge));
-      cells[row * columns + column] = packCell((cell & 0xff) || glyph, brightness, tints.red);
+      cells[row * columns + column] = packCell((cell & 0xff) || glyph, brightness, tint);
     }
   }
 }

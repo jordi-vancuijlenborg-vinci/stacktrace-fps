@@ -1,4 +1,4 @@
-import { packCell, tints, type CellBuffer } from '../cellBuffer';
+import { packCell, tints, type CellBuffer, type Tint } from '../cellBuffer';
 import { glyphForLuminance } from '../glyphs';
 import { hashNoise } from '../textures';
 import { materials, type SpriteFrame } from './painter';
@@ -8,6 +8,8 @@ export interface SpritePlacement {
   bottomRow: number;
   columns: number;
   rows: number;
+  /** Couleur du corps. Les parties blanches restent grises. */
+  tint: Tint;
   /** Lumière reçue, de 0 à 1. */
   light: number;
   /** Masquage par les murs. Absent pour l'arme, toujours au premier plan. */
@@ -51,7 +53,7 @@ export function blitSprite(buffer: CellBuffer, sprite: SpriteFrame, placement: S
       buffer.cells[row * buffer.columns + column] = packCell(
         glyph,
         (0.3 + 0.7 * tone) * light * (0.4 + 0.6 * visibility),
-        isBody ? tints.red : tints.gray,
+        isBody ? placement.tint : tints.gray,
       );
     }
   }

@@ -1,4 +1,4 @@
-/** Matière d'un pixel : vide, corps teinté (rouge pour un bug) ou partie blanche (yeux, crocs, arme). */
+/** Matière d'un pixel : vide, corps teinté (rouge pour un bug, vert pour un soin) ou partie blanche (yeux, crocs, arme). */
 export const materials = { none: 0, body: 1, white: 2 } as const;
 type Material = 1 | 2;
 

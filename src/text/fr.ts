@@ -49,6 +49,7 @@ export const text = {
   log: {
     thrown: (name: string) => `[levée]   ${name}`,
     fixed: (name: string) => `[corrigé] ${name}`,
+    healed: (amount: number) => `[café]    avalé d'un trait, +${amount} % de vie`,
     split: '[récursion] StackOverflowError appelle StackOverflowError',
   },
   /** Ce qu'affiche `console.log` là où il touche. */

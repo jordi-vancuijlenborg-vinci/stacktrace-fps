@@ -11,4 +11,6 @@ export type GameEvent =
   | { type: 'enemyTeleported'; from: Vector; to: Vector; size: number }
   | { type: 'enemyDied'; kind: EnemyKind; position: Vector; size: number }
   | { type: 'playerHurt'; damage: number; from: Vector }
-  | { type: 'playerDied'; killer: EnemyKind };
+  | { type: 'playerDied'; killer: EnemyKind }
+  | { type: 'pickupTaken'; amount: number; position: Vector }
+  | { type: 'pickupDropped'; position: Vector };
