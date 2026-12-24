@@ -50,7 +50,7 @@ function getCellSize({ pixelGrid }: CellFont, wantedWidth: number): { width: num
 }
 
 /**
- * Dessine chaque glyphe dans chaque niveau de gris, puis de rouge, et renvoie les pixels.
+ * Dessine chaque glyphe dans chaque niveau de gris, de rouge et de vert, et renvoie les pixels.
  * Les tuiles se suivent en mémoire : la tuile n commence à `n * largeur * hauteur`.
  * Le niveau 0 est vide : noir pour le décor, transparent pour le calque des textes.
  */
@@ -68,7 +68,7 @@ function createGlyphAtlas(
 
   const tileSize = cellWidth * cellHeight;
   const paletteSize = display.shadeLevels * glyphs.length * tileSize;
-  const atlas = new Uint32Array(paletteSize * 2);
+  const atlas = new Uint32Array(paletteSize * 3);
   atlas.fill(isTransparent ? 0 : opaqueBlack, 0, glyphs.length * tileSize);
   for (let shade = 1; shade < display.shadeLevels; shade += 1) {
     const level = Math.round(255 * (shade / (display.shadeLevels - 1)));
@@ -83,9 +83,10 @@ function createGlyphAtlas(
         // Le lissage du texte peut teinter les bords : un seul canal suffit pour rester en gris.
         const gray = data[pixel * 4 + 1] ?? 0;
         atlas[tile + pixel] = opaqueBlack | (gray << 16) | (gray << 8) | gray;
-        // Seconde palette, en rouge. Octets dans l'ordre alpha, bleu, vert, rouge.
-        const faded = Math.round(gray * display.redFade);
+        // Palettes rouge puis verte. Octets dans l'ordre alpha, bleu, vert, rouge.
+        const faded = Math.round(gray * display.tintFade);
         atlas[paletteSize + tile + pixel] = opaqueBlack | (faded << 16) | (faded << 8) | gray;
+        atlas[paletteSize * 2 + tile + pixel] = opaqueBlack | (faded << 16) | (gray << 8) | faded;
       }
     });
   }

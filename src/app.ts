@@ -6,7 +6,7 @@ import { createInput } from './core/input';
 import { audibleVolume, loadSettings, nextPrecision, saveSettings } from './core/settings';
 import { createGame, stepGame, takeEvents, type GameState } from './game/simulation';
 import { createCamera, createProjection } from './render/camera';
-import { dimBuffer, drawHurtBorder, readText } from './render/cellBuffer';
+import { dimBuffer, drawTintedBorder, readText, tints } from './render/cellBuffer';
 import {
   createEffects,
   drawLabels,
@@ -195,7 +195,8 @@ export function mountGame(container: HTMLElement): Game {
     const steady = createCamera(state.player, blend, isStill);
     const camera = isStill ? steady : shakeCamera(steady, effects, now / 1000);
     renderScene(buffer, cellAspect, worldRenderer, state, effects, camera, blend);
-    drawHurtBorder(buffer, effects.hurt);
+    drawTintedBorder(buffer, effects.heal * 0.7, tints.green);
+    drawTintedBorder(buffer, effects.hurt, tints.red);
 
     if (phase === 'playing') {
       const { columns, rows } = interfaceBuffer;

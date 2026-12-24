@@ -2,6 +2,7 @@ import type { Vector } from '../core/math';
 import { enemyBehaviors } from './enemies/behaviors';
 import { enemySize, wakeEnemy } from './enemies/enemy';
 import type { Enemy } from './enemies/types';
+import { countTowardDrop } from './pickups';
 import type { GameState } from './simulation';
 
 /** Blesse un ennemi. `push` est la vitesse que l'impact lui donne. */
@@ -20,6 +21,7 @@ export function damageEnemy(state: GameState, enemy: Enemy, amount: number, push
     state.enemies = state.enemies.filter((other) => other !== enemy);
     state.stats.kills += 1;
     state.events.push({ type: 'enemyDied', kind, position, size });
+    countTowardDrop(state, enemy);
   } else {
     enemyBehaviors[kind].onHurt?.(enemy, state);
   }

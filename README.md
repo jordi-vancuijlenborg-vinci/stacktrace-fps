@@ -4,7 +4,7 @@ Un FPS absurde, rendu entièrement en caractères ASCII, dans le navigateur.
 
 Tu es le stagiaire. On t'a confié le ticket n° 4217 : « un petit bug ». Priorité basse, échéance hier. Le bug se trouve au fond d'un monolithe legacy, et il n'est pas seul.
 
-![Quatre bugs rouges face au joueur, armé de console.log](docs/screenshot.png)
+![Un StackOverflowError rouge et une croix de soin verte face au joueur, armé de console.log](docs/screenshot.png)
 
 ## Jouer
 
@@ -33,6 +33,8 @@ Puis ouvre <http://localhost:5173>.
 - **StackOverflowError** : se divise en deux quand on la touche.
 - **MemoryLeak** : lente, mais grossit tant que personne ne la corrige.
 - **ConcurrentModificationException** : existe à deux endroits et saute de l'un à l'autre.
+
+Pour tenir le coup, ramasse les croix vertes : c'est du café. Quelques-unes sont posées dans le niveau, d'autres tombent des bugs corrigés.
 
 Ton arme : `console.log`. Dégâts faibles, munitions infinies, hélas.
 

@@ -113,7 +113,7 @@ export function drawHud(buffer: CellBuffer, state: GameState, log: readonly LogL
   drawText(buffer, right(bugs), 1, bugs, 0.9, state.enemies.length > 0 ? tints.red : tints.gray);
   log.forEach((line, index) => {
     const brightness = Math.min(0.9, 4.5 - line.age);
-    drawText(buffer, 2, 2 + index, line.content, brightness, line.isDanger ? tints.red : tints.gray);
+    drawText(buffer, 2, 2 + index, line.content, brightness, line.tint);
   });
   if (state.enemies.length === 0 && state.stats.kills > 0) {
     text.cleared.forEach((line, index) => {

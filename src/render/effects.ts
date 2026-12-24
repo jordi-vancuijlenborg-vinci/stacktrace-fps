@@ -36,7 +36,7 @@ export interface Remains {
 
 export interface LogLine {
   content: string;
-  isDanger: boolean;
+  tint: Tint;
   age: number;
 }
 
@@ -48,6 +48,8 @@ export interface Effects {
   flash: number;
   /** Rouge au bord de l'écran, de 0 à 1. */
   hurt: number;
+  /** Vert au bord de l'écran, de 0 à 1. */
+  heal: number;
   shake: number;
   particles: Particle[];
   labels: Label[];
@@ -58,10 +60,11 @@ export interface Effects {
 const { effects: tuning } = display;
 // Un bug ne saigne pas : il perd sa ponctuation.
 const debrisGlyphs = [...';{}()<>/*!?&|'].map(glyphIndex);
+const healGlyphs = [glyphIndex('+')];
 const sparkGlyphs = [...'*+.\'`'].map(glyphIndex);
 
 export function createEffects(): Effects {
-  return { recoil: 0, flash: 0, hurt: 0, shake: 0, particles: [], labels: [], remains: [], log: [] };
+  return { recoil: 0, flash: 0, hurt: 0, heal: 0, shake: 0, particles: [], labels: [], remains: [], log: [] };
 }
 
 function pickRandom<Item>(items: readonly Item[]): Item {
@@ -76,8 +79,9 @@ function burst(
   height: number,
   count: number,
   speed: number,
-  isDebris: boolean,
+  tint: Tint,
 ): void {
+  const glyphs = tint === tints.red ? debrisGlyphs : tint === tints.green ? healGlyphs : sparkGlyphs;
   for (let index = 0; index < count; index += 1) {
     const angle = Math.random() * Math.PI * 2;
     const force = speed * (0.3 + Math.random() * 0.7);
@@ -87,15 +91,15 @@ function burst(
       velocity: { x: Math.cos(angle) * force, y: Math.sin(angle) * force },
       rise: (Math.random() - 0.1) * speed * 1.4,
       age: 0,
-      life: 0.35 + Math.random() * (isDebris ? 0.7 : 0.25),
-      glyph: pickRandom(isDebris ? debrisGlyphs : sparkGlyphs),
-      tint: isDebris ? tints.red : tints.gray,
+      life: 0.35 + Math.random() * (tint === tints.gray ? 0.25 : 0.7),
+      glyph: pickRandom(glyphs),
+      tint,
     });
   }
 }
 
-function addLog(effects: Effects, content: string, isDanger = false): void {
-  effects.log.push({ content, isDanger, age: 0 });
+function addLog(effects: Effects, content: string, tint: Tint = tints.gray): void {
+  effects.log.push({ content, tint, age: 0 });
   if (effects.log.length > tuning.maxLogLines) effects.log.shift();
 }
 
@@ -120,31 +124,31 @@ export function handleEvent(effects: Effects, event: GameEvent, viewer: Vector):
       break;
     case 'wallHit': {
       const position = pullToward(event.position, viewer, 0.08);
-      burst(effects, position, 0.5, 9, 1.1, false);
+      burst(effects, position, 0.5, 9, 1.1, tints.gray);
       addLabel(effects, position, 0.58);
       break;
     }
     case 'enemyHit': {
       const position = pullToward(event.position, viewer, 0.3);
-      burst(effects, position, event.size * 0.6, 12, 1.6, true);
+      burst(effects, position, event.size * 0.6, 12, 1.6, tints.red);
       addLabel(effects, position, Math.min(0.95, event.size + 0.05));
       effects.shake = Math.max(effects.shake, tuning.shake.hit);
       break;
     }
     case 'enemyDied':
-      burst(effects, event.position, event.size * 0.5, 42, 2.4, true);
+      burst(effects, event.position, event.size * 0.5, 42, 2.4, tints.red);
       effects.remains.push({ ...event, age: 0, life: tuning.deathSeconds });
       effects.shake = Math.max(effects.shake, tuning.shake.kill);
       addLog(effects, text.log.fixed(text.enemies[event.kind]));
       break;
     case 'enemySplit':
-      addLog(effects, text.log.split, true);
+      addLog(effects, text.log.split, tints.red);
       break;
     case 'enemyTeleported':
-      burst(effects, event.from, event.size * 0.5, 10, 1.2, true);
+      burst(effects, event.from, event.size * 0.5, 10, 1.2, tints.red);
       break;
     case 'enemyAwake':
-      addLog(effects, text.log.thrown(text.enemies[event.kind]), true);
+      addLog(effects, text.log.thrown(text.enemies[event.kind]), tints.red);
       break;
     case 'playerHurt':
       effects.hurt = Math.min(1, effects.hurt + 0.35 + event.damage / 40);
@@ -152,6 +156,14 @@ export function handleEvent(effects: Effects, event: GameEvent, viewer: Vector):
       break;
     case 'playerDied':
       effects.hurt = 1;
+      break;
+    case 'pickupTaken':
+      effects.heal = 1;
+      burst(effects, event.position, 0.35, 14, 1.3, tints.green);
+      addLog(effects, text.log.healed(event.amount), tints.green);
+      break;
+    case 'pickupDropped':
+      burst(effects, event.position, 0.3, 8, 1, tints.green);
       break;
   }
 }
@@ -161,6 +173,7 @@ export function stepEffects(effects: Effects, seconds: number): void {
   effects.shake *= Math.exp(-tuning.shakeDecay * seconds);
   effects.flash = Math.max(0, effects.flash - seconds / tuning.flashSeconds);
   effects.hurt = Math.max(0, effects.hurt - seconds * tuning.hurtDecay);
+  effects.heal = Math.max(0, effects.heal - seconds * tuning.healDecay);
 
   for (const particle of effects.particles) {
     particle.age += seconds;

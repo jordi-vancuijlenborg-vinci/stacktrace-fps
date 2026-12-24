@@ -31,6 +31,19 @@ export const balance = {
       knockback: 2.6,
     },
   },
+  pickups: {
+    health: {
+      amount: 25,
+      reach: 0.6,
+      /** Part d'un soin gagnée à chaque bug corrigé. Un soin tombe à chaque total de 1. */
+      dropProgress: {
+        nullPointer: 0.15,
+        stackOverflow: 0.05,
+        memoryLeak: 0.4,
+        concurrentModification: 0.3,
+      },
+    },
+  },
   enemies: {
     /** `size` : hauteur en cases. `reach` : distance d'attaque au-delà du contact. */
     common: { sightRange: 10, reach: 0.3, maxBodyRadius: 0.42, knockbackDecay: 9 },

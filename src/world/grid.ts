@@ -1,5 +1,6 @@
 import type { Vector } from '../core/math';
 import type { EnemyKind } from '../game/enemies/types';
+import type { PickupKind } from '../game/pickups';
 
 /** Matière d'un mur. L'indice 0 est réservé au vide. */
 export const wallKinds = ['empty', 'brick', 'server', 'panel', 'sign'] as const;
@@ -20,7 +21,8 @@ export interface LevelSource {
    * Carte en texte : `#` brique, `=` serveurs, `|` cloison, `.` sol,
    * `>` `<` `^` `v` départ du joueur et direction, lettre majuscule : panneau,
    * `n` NullPointerException, `s` StackOverflowError, `m` MemoryLeak,
-   * `c` ConcurrentModificationException et `d` sa seconde position, dans l'ordre de lecture.
+   * `c` ConcurrentModificationException et `d` sa seconde position, dans l'ordre de lecture,
+   * `+` soin.
    */
   readonly rows: readonly string[];
   readonly signs: Readonly<Record<string, readonly string[]>>;
@@ -31,6 +33,7 @@ export interface Level {
   readonly grid: Grid;
   readonly start: { readonly position: Vector; readonly angle: number };
   readonly spawns: readonly EnemySpawn[];
+  readonly pickups: readonly { readonly kind: PickupKind; readonly position: Vector }[];
 }
 
 export interface EnemySpawn {
@@ -48,6 +51,7 @@ const enemySymbols: Readonly<Record<string, EnemyKind>> = {
   c: 'concurrentModification',
 };
 const twinSymbol = 'd';
+const pickupSymbols: Readonly<Record<string, PickupKind>> = { '+': 'health' };
 const startAngles: Readonly<Record<string, number>> = {
   '>': 0,
   v: Math.PI / 2,
@@ -63,6 +67,7 @@ export function parseLevel(source: LevelSource): Level {
   let start: Level['start'] | undefined;
   const enemies: { kind: EnemyKind; position: Vector }[] = [];
   const twins: Vector[] = [];
+  const pickups: { kind: PickupKind; position: Vector }[] = [];
 
   source.rows.forEach((row, y) => {
     if (row.length !== width) {
@@ -74,6 +79,7 @@ export function parseLevel(source: LevelSource): Level {
       const sign = source.signs[symbol];
       const angle = startAngles[symbol];
       const enemy = enemySymbols[symbol];
+      const pickup = pickupSymbols[symbol];
       const position = { x: x + 0.5, y: y + 0.5 };
       if (wall !== undefined) {
         cells[index] = wallKinds.indexOf(wall);
@@ -87,6 +93,8 @@ export function parseLevel(source: LevelSource): Level {
         enemies.push({ kind: enemy, position });
       } else if (symbol === twinSymbol) {
         twins.push(position);
+      } else if (pickup !== undefined) {
+        pickups.push({ kind: pickup, position });
       } else if (symbol !== '.') {
         throw new Error(`${source.name} : symbole inconnu « ${symbol} » en ${x},${y}`);
       }
@@ -102,7 +110,7 @@ export function parseLevel(source: LevelSource): Level {
     ...enemy,
     twin: twins[teleporters.indexOf(enemy)] ?? null,
   }));
-  return { name: source.name, grid: { width, height, cells, signs }, start, spawns };
+  return { name: source.name, grid: { width, height, cells, signs }, start, spawns, pickups };
 }
 
 /** Hors de la carte, tout est mur : un rayon ou un joueur ne peut pas en sortir. */

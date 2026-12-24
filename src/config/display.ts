@@ -44,6 +44,7 @@ export const display = {
     flashSeconds: 0.075,
     /** Vitesse à laquelle le rouge quitte le bord de l'écran. */
     hurtDecay: 1.7,
+    healDecay: 2.2,
     deathSeconds: 0.65,
     labelSeconds: 0.7,
     logSeconds: 4.5,
@@ -60,8 +61,9 @@ export const display = {
   worldFont,
   interfaceFont,
   shadeLevels: 16,
-  /** Part de vert et de bleu gardée dans les rouges. */
-  redFade: 0.17,
+  /** Part des autres couleurs gardée dans le rouge et dans le vert. */
+  tintFade: 0.17,
+  pickups: { size: 0.4, elevation: 0.16, hover: 0.035, turnsPerSecond: 0.42 },
   /** Hauteur, en fraction d'écran, d'un mur situé à une case. */
   wallScale: 1.1,
   /** Distance à laquelle la lumière est divisée par deux. */

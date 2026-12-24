@@ -159,6 +159,14 @@ export function createSound(initialVolume: number): Sound {
           playTone(master, { type: 'sawtooth', from: 170, to: 55, seconds: 0.22, volume: 0.75 });
           playNoise(master, { filter: 'lowpass', from: 900, to: 120, seconds: 0.16, volume: 0.7 });
           break;
+        case 'pickupTaken':
+          [523, 659, 784, 1047].forEach((from, index) => {
+            playTone(master ?? output, { type: 'triangle', from, to: from * 1.01, seconds: 0.16, volume: 0.55, delay: index * 0.055 });
+          });
+          break;
+        case 'pickupDropped':
+          playTone(output, { type: 'triangle', from: 1047, to: 784, seconds: 0.18, volume: 0.45, delay: 0.25 });
+          break;
         case 'playerDied':
           playTone(master, { type: 'sawtooth', from: 220, to: 30, seconds: 1.3, volume: 0.8 });
           playTone(master, { type: 'square', from: 110, to: 28, seconds: 1.5, volume: 0.4, delay: 0.1 });
