@@ -3,7 +3,7 @@ import { glyphIndex, glyphs } from './glyphs';
 
 /**
  * Grille de caractères à afficher. Chaque cellule regroupe un glyphe (bits 0 à 7),
- * une luminosité (bits 8 à 11) et une teinte (bits 12 et 13).
+ * une luminosité (bits 8 à 11) et une teinte (bits 12 à 15).
  */
 export interface CellBuffer {
   readonly columns: number;
@@ -11,7 +11,7 @@ export interface CellBuffer {
   readonly cells: Uint16Array;
 }
 
-/** Le jeu est monochrome. Le rouge est réservé aux bugs et au danger, le vert aux soins. */
+/** Teintes, dont la couleur est définie dans `palette.ts`. Le jeu est monochrome. Le rouge est réservé aux bugs et au danger, le vert aux soins. */
 export const tints = { gray: 0, red: 1, green: 2 } as const;
 export type Tint = (typeof tints)[keyof typeof tints];
 
