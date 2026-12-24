@@ -83,6 +83,17 @@ export function drawPauseOverlay(buffer: CellBuffer, precision: Precision, time:
   drawCenteredText(buffer, row + 4, `${describePrecision(precision)} (${text.precision.key})`, 0.5);
 }
 
+/** Demande confirmation avant de recommencer. Continuer reste l'action la plus facile. */
+export function drawConfirmOverlay(buffer: CellBuffer, time: number): void {
+  const { confirm, lines, prompt, title } = text.restart;
+  let row = openPanel(buffer, 76, pixelFontHeight + lines.length + 11);
+  drawBigTitle(buffer, row, title, tints.red);
+  row += pixelFontHeight + 1;
+  for (const line of lines) drawCenteredText(buffer, row++, line, 0.65);
+  drawPrompt(buffer, row + 1, prompt, time);
+  drawCenteredText(buffer, row + 4, confirm, 0.65);
+}
+
 export function drawDeathOverlay(buffer: CellBuffer, state: GameState, time: number): void {
   if (state.killer === null) return;
   const { prompt, title, trace } = text.death;
