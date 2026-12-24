@@ -10,6 +10,8 @@ export const idle: Controls = {
   turn: 0,
   run: false,
   fire: false,
+  weaponSlot: null,
+  weaponStep: 0,
   mouseDeltaX: 0,
 };
 

@@ -1,4 +1,6 @@
+import { text } from '../text/fr';
 import { wallKindAt, type Grid, type WallKind } from '../world/grid';
+import { tints, type Tint } from './cellBuffer';
 import { pixelFontHeight, rasterizeText } from './pixelFont';
 
 export interface Texture {
@@ -8,6 +10,7 @@ export interface Texture {
   readonly pixels: Float32Array;
   /** Part de lumière propre, visible même de loin. */
   readonly glow: number;
+  readonly tint: Tint;
 }
 
 const led = -1;
@@ -29,7 +32,7 @@ function createTexture(
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) pixels[y * width + x] = pixelAt(x, y);
   }
-  return { width, height, pixels, glow };
+  return { width, height, pixels, glow, tint: tints.gray };
 }
 
 const brick = createTexture(24, 24, 0, (x, y) => {
@@ -55,8 +58,14 @@ const panel = createTexture(24, 24, 0, (x, y) => {
 
 const maxSignWidth = 40;
 
-/** Le panneau s'ajuste à son texte : plus le mot est court, plus il se lit de loin. */
-export function createSignTexture(lines: readonly string[]): Texture {
+/**
+ * Le panneau s'ajuste à son texte : plus le mot est court, plus il se lit de loin.
+ * `background` donne la luminosité du fond, sans le texte.
+ */
+export function createSignTexture(
+  lines: readonly string[],
+  background: (x: number, y: number) => number = () => 0,
+): Texture {
   const rasterized = lines.map(rasterizeText);
   const lineStep = pixelFontHeight + 2;
   const width = Math.max(...rasterized.map((rows) => rows[0]?.length ?? 0)) + 6;
@@ -70,11 +79,27 @@ export function createSignTexture(lines: readonly string[]): Texture {
   };
   return createTexture(width, height, 0.4, (x, y) => {
     if (x === 0 || x === width - 1 || y === 0 || y === height - 1) return 0.55;
-    return isLit(x, y) ? 1 : 0;
+    if (isLit(x, y)) return 1;
+    // Un liseré noir autour des lettres les détache du fond.
+    const isBeside = [-1, 0, 1].some((stepX) => [-1, 0, 1].some((stepY) => isLit(x + stepX, y + stepY)));
+    return isBeside ? 0 : background(x, y);
   });
 }
 
-const textureByKind: Readonly<Record<Exclude<WallKind, 'sign'>, Texture>> = {
+/** Rideau métallique, à lames horizontales. */
+const createDoorTexture = (lock: string): Texture =>
+  createSignTexture([...text.walls.door, lock], (_, y) => (y % 3 === 0 ? 0.62 : 0.3));
+/** Rayures de chantier. Le rouge signale le danger, comme pour les bugs. */
+const createTrapTexture = (): Texture => ({
+  ...createSignTexture(text.walls.trap, (x, y) => ((x + y) % 8 < 4 ? 0.5 : 0.08)),
+  tint: tints.red,
+});
+const createExitTexture = (): Texture => ({
+  ...createSignTexture(text.walls.exit, (x, y) => ((x + y) % 2 === 0 ? 0.35 : 0)),
+  glow: 0.85,
+});
+
+const plainTextures: Readonly<Record<Exclude<WallKind, 'sign' | 'door' | 'trap' | 'exit'>, Texture>> = {
   empty: brick,
   brick,
   server,
@@ -83,9 +108,22 @@ const textureByKind: Readonly<Record<Exclude<WallKind, 'sign'>, Texture>> = {
 
 /** Associe une texture à chaque case de la carte, une fois pour toutes. */
 export function createTextureMap(grid: Grid): Texture[] {
+  const trap = createTrapTexture();
+  const exit = createExitTexture();
   return Array.from(grid.cells, (_, index) => {
     const kind = wallKindAt(grid, index % grid.width, Math.floor(index / grid.width));
-    return kind === 'sign' ? createSignTexture(grid.signs.get(index) ?? []) : textureByKind[kind];
+    switch (kind) {
+      case 'sign':
+        return createSignTexture(grid.signs.get(index) ?? []);
+      case 'door':
+        return createDoorTexture(grid.locks.get(index) ?? '');
+      case 'trap':
+        return trap;
+      case 'exit':
+        return exit;
+      default:
+        return plainTextures[kind];
+    }
   });
 }
 

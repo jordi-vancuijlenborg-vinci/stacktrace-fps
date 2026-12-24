@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createTextureMap } from '../src/render/textures';
-import { isSolid, parseLevel } from '../src/world/grid';
+import { isSolid, parseLevel, wallKinds } from '../src/world/grid';
 import { microservices } from '../src/world/levels/microservices';
 
 const levels = [microservices];
 
 describe.each(levels)('niveau « $name »', (source) => {
-  const { grid, start } = parseLevel(source);
+  const { grid, pickups, spawns, start } = parseLevel(source);
 
   it('est entouré de murs', () => {
     for (let x = 0; x < grid.width; x += 1) {
@@ -17,22 +17,49 @@ describe.each(levels)('niveau « $name »', (source) => {
     }
   });
 
-  it('permet d’atteindre chaque case de sol depuis le départ', () => {
-    const reached = new Set<string>();
-    const pending = [[Math.floor(start.position.x), Math.floor(start.position.y)] as const];
+  /** Cases accessibles à pied, avec les portes dont on a la clé. */
+  const explore = (keys: readonly string[], from = start.position): Set<number> => {
+    const reached = new Set<number>();
+    const pending = [Math.floor(from.y) * grid.width + Math.floor(from.x)];
     for (let cell = pending.pop(); cell !== undefined; cell = pending.pop()) {
-      const [x, y] = cell;
-      if (isSolid(grid, x, y) || reached.has(`${x},${y}`)) continue;
-      reached.add(`${x},${y}`);
-      pending.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+      const isWall = isSolid(grid, cell % grid.width, Math.floor(cell / grid.width));
+      const lock = grid.locks.get(cell);
+      const isOpen = !isWall || (lock !== undefined && keys.includes(lock));
+      if (!isOpen || reached.has(cell)) continue;
+      reached.add(cell);
+      pending.push(cell + 1, cell - 1, cell + grid.width, cell - grid.width);
     }
-    const isolated: string[] = [];
-    for (let y = 0; y < grid.height; y += 1) {
-      for (let x = 0; x < grid.width; x += 1) {
-        if (!isSolid(grid, x, y) && !reached.has(`${x},${y}`)) isolated.push(`${x},${y}`);
-      }
+    return reached;
+  };
+  const cellOf = ({ x, y }: { x: number; y: number }): number => Math.floor(y) * grid.width + Math.floor(x);
+  const isBeside = (reached: Set<number>, cell: number): boolean =>
+    [1, -1, grid.width, -grid.width].some((step) => reached.has(cell + step));
+
+  it('se termine toujours : chaque clé, puis la sortie et tout le reste sont accessibles', () => {
+    const keys: string[] = [];
+    for (;;) {
+      const reached = explore(keys);
+      const found = pickups.find(
+        ({ lock, position }) => lock !== undefined && !keys.includes(lock) && reached.has(cellOf(position)),
+      );
+      if (found?.lock === undefined) break;
+      keys.push(found.lock);
     }
+    expect(new Set(keys)).toEqual(new Set(grid.locks.values()));
+
+    const reached = explore(keys);
+    const isolated = [...grid.cells.keys()].filter((cell) => grid.cells[cell] === 0 && !reached.has(cell));
     expect(isolated).toEqual([]);
+    const exits = [...grid.cells.keys()].filter((cell) => wallKinds[grid.cells[cell] ?? 0] === 'exit');
+    expect(exits.some((cell) => isBeside(reached, cell))).toBe(true);
+    // Sans clé, la sortie reste hors d'atteinte.
+    expect(exits.some((cell) => isBeside(explore([]), cell))).toBe(false);
+  });
+
+  it('ne laisse aucun ennemi se téléporter à travers une porte fermée', () => {
+    for (const { position, twin } of spawns) {
+      if (twin !== null) expect(explore([], position).has(cellOf(twin))).toBe(true);
+    }
   });
 
   it('a des panneaux affichables avec la petite police', () => {
@@ -47,5 +74,8 @@ describe('parseLevel', () => {
     expect(parse('###', '#.#', '###')).toThrow(/aucun départ/);
     expect(parse('###', '#?>', '###')).toThrow(/symbole inconnu/);
     expect(parse('#####', '#>c.#', '#####')).toThrow(/1 « c » pour 0 « d »/);
+    const locks = [{ door: '1', key: 'a', name: 'PROD' }];
+    const withoutKey = { name: 'test', rows: ['#####', '#>1.#', '#####'], signs: {}, locks };
+    expect(() => parseLevel(withoutKey)).toThrow(/la porte ou la clé « PROD »/);
   });
 });

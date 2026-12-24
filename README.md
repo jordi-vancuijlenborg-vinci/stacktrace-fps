@@ -20,6 +20,7 @@ Puis ouvre <http://localhost:5173>.
 | Se déplacer | ZQSD, WASD ou flèches haut et bas |
 | Regarder | souris ou flèches gauche et droite |
 | Tirer | clic ou Espace |
+| Changer d'arme | 1, 2 ou molette |
 | Courir | Maj |
 | Pause | Échap |
 | Précision de l'image | P |
@@ -34,13 +35,18 @@ Puis ouvre <http://localhost:5173>.
 - **MemoryLeak** : lente, mais grossit tant que personne ne la corrige.
 - **ConcurrentModificationException** : existe à deux endroits et saute de l'un à l'autre.
 
-Pour tenir le coup, ramasse les croix vertes : c'est du café. Quelques-unes sont posées dans le niveau, d'autres tombent des bugs corrigés.
+## Le matériel
 
-Ton arme : `console.log`. Dégâts faibles, munitions infinies, hélas.
+- **`console.log`** : dégâts faibles, munitions infinies, hélas.
+- **`try/catch`** : un fusil. Dévastateur de près, décoratif de loin.
+- **Croix vertes** : du café, qui rend de la vie. Quelques-unes sont posées dans le niveau, d'autres tombent des bugs corrigés.
+- **Documentation** : une armure, presque toujours périmée. On ne le sait qu'après l'avoir ouverte.
+- **Clés SSH** : une par porte. Sans elle : `Permission denied (publickey)`.
+- **Murs `// ne pas toucher`** : ne pas toucher.
 
 ## État du projet
 
-La version 0.1.0 contient une première version du niveau 1, les quatre bugs et le pistolet. Suivront le fusil `try/catch`, les objets, les portes à clé SSH, les deux autres niveaux et le boss final, un fichier Excel utilisé en production.
+Le niveau 1, « Les microservices dont personne n'avait besoin », se joue du début à la fin. Suivront le monolithe Java 8, puis la cave de 1998 et son boss, un fichier Excel utilisé en production.
 
 ## Technique
 

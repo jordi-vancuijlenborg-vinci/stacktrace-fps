@@ -41,8 +41,8 @@ export interface Painter {
   each(rule: (x: number, y: number) => { tone: number; material: Material } | null): void;
   /** Décale chaque pixel : la règle donne la position à lire, ou null pour effacer. */
   warp(source: (x: number, y: number) => Point | null): void;
-  /** Entoure la silhouette d'un contour noir, puis prépare les versions réduites. */
-  finish(): SpriteFrame;
+  /** Entoure la silhouette d'un contour noir, épais de `outline` pixels, puis prépare les versions réduites. */
+  finish(outline?: number): SpriteFrame;
 }
 
 const light = { x: -0.42, y: 0.62, z: 0.66 };
@@ -164,9 +164,8 @@ export function createPainter(size: number): Painter {
         tones[index] = isInside ? (oldTones[row * size + column] ?? 0) : 0;
       }
     },
-    finish() {
+    finish(reach = Math.max(1, Math.round(size / 48))) {
       const outlined = cells.slice();
-      const reach = Math.max(1, Math.round(size / 48));
       cells.forEach((material, index) => {
         if (material === materials.none) return;
         const centerX = index % size;

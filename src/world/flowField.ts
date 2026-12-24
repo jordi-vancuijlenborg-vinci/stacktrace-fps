@@ -4,6 +4,8 @@ import { isSolid, type Grid } from './grid';
 export interface FlowField {
   /** Recalcule les distances si la cible a changé de case. */
   retarget(target: Vector): void;
+  /** À appeler quand la grille change : le prochain `retarget` recalculera tout. */
+  refresh(): void;
   /** Nombre de cases à parcourir jusqu'à la cible, ou Infinity si elle est inaccessible. */
   distanceFrom(position: Vector): number;
   /** Centre de la prochaine case vers la cible. */
@@ -44,6 +46,9 @@ export function createFlowField(grid: Grid): FlowField {
           queue.push(next);
         }
       }
+    },
+    refresh() {
+      targetIndex = -1;
     },
     distanceFrom: (position) => distances[indexOf(position)] ?? Infinity,
     nextStep(position) {

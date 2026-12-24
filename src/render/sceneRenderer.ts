@@ -3,23 +3,30 @@ import { clamp, lerp } from '../core/math';
 import { enemySize } from '../game/enemies/enemy';
 import { nullPointerVisibility } from '../game/enemies/nullPointer';
 import type { GameState } from '../game/simulation';
+import type { WeaponKind } from '../game/weapons';
 import { createProjection, getStride, projectPoint, type Camera, type Projection } from './camera';
 import { tints, type CellBuffer, type Tint } from './cellBuffer';
 import { drawParticles, type Effects } from './effects';
 import { blitSprite } from './sprites/blitSprite';
 import { createEnemyModels } from './sprites/enemyModels';
+import { createItemModels } from './sprites/itemModels';
 import type { SpriteFrame } from './sprites/painter';
-import { createHealthModel } from './sprites/pickupModels';
-import { createWeaponModel } from './sprites/weaponModel';
+import { createShotgunModel } from './sprites/shotgunModel';
+import { createWeaponModel, type WeaponModel } from './sprites/weaponModel';
 import { lightAt, type WorldRenderer } from './worldRenderer';
 
 const models = createEnemyModels();
-const healthModel = createHealthModel();
-const weapon = createWeaponModel();
+const items = createItemModels();
+const weapons: Readonly<Record<WeaponKind, WeaponModel>> = {
+  consoleLog: createWeaponModel(),
+  tryCatch: createShotgunModel(),
+};
 const attackSeconds = 0.22;
 const hurtSeconds = 0.07;
 /** Bugs et soins luisent un peu : on doit toujours pouvoir les distinguer du décor. */
 const spriteGlow = 0.72;
+/** Les objets gris n'ont pas de couleur pour se signaler : ils brillent davantage. */
+const itemGlow = 1;
 
 interface VisibleSprite {
   frame: SpriteFrame;
@@ -30,6 +37,8 @@ interface VisibleSprite {
   /** Hauteur au-dessus du sol. */
   elevation: number;
   tint: Tint;
+  /** Lumière propre, visible même de loin. */
+  glow: number;
   visibility: number;
   dissolve: number;
   isFlashing: boolean;
@@ -47,7 +56,7 @@ export function renderScene(
   blend: number,
 ): void {
   const projection = createProjection(camera, buffer.columns, buffer.rows, cellAspect);
-  world.render(buffer, projection, state.time, effects.flash);
+  world.render(buffer, projection, state, effects.flash);
   for (const sprite of collectSprites(state, effects, projection, blend)) {
     drawSprite(buffer, projection, world.depths, sprite, effects.flash);
   }
@@ -70,7 +79,7 @@ function collectSprites(
   ): void => {
     const { depth } = projectPoint(projection, x, y, 0);
     if (depth < 0.2) return;
-    const defaults = { elevation: 0, tint: tints.red, visibility: 1, dissolve: 0, isFlashing: false, seed: shimmer };
+    const defaults = { elevation: 0, tint: tints.red, glow: spriteGlow, visibility: 1, dissolve: 0, isFlashing: false, seed: shimmer };
     sprites.push({ ...defaults, ...details, depth, x, y });
   };
 
@@ -99,17 +108,18 @@ function collectSprites(
       seed: 1,
     });
   }
-  const { elevation, hover, size, turnsPerSecond } = display.pickups;
-  for (const { id, position } of state.pickups) {
-    // Un tour complet passe deux fois par la même suite d'images.
-    const turn = state.time * turnsPerSecond * 2 + id * 0.3;
-    const frame = healthModel[Math.floor((turn % 1) * healthModel.length)];
+  const { elevation, hover, sizes, turnsPerSecond } = display.pickups;
+  for (const { id, kind, position } of state.pickups) {
+    const { frames, turns } = items[kind];
+    const turn = (state.time * turnsPerSecond + id * 0.15) / turns;
+    const frame = frames[Math.floor((turn % 1) * frames.length)];
     if (frame === undefined) continue;
     add(position.x, position.y, {
       frame,
-      size,
+      size: sizes[kind],
       elevation: elevation + Math.sin(state.time * 2.4 + id) * hover,
       tint: tints.green,
+      glow: kind === 'health' ? spriteGlow : itemGlow,
     });
   }
   return sprites.sort((first, second) => second.depth - first.depth);
@@ -130,7 +140,7 @@ function drawSprite(
     columns: (projection.unitColumns * size) / depth,
     rows: (projection.unitRows * size) / depth,
     tint: sprite.tint,
-    light: Math.min(1, Math.max(spriteGlow, lightAt(depth)) + flash * 0.3),
+    light: Math.min(1, Math.max(sprite.glow, lightAt(depth)) + flash * 0.3),
     occlusion: { depths, depth },
     visibility: sprite.visibility,
     dissolve: sprite.dissolve,
@@ -149,12 +159,13 @@ function drawWeapon(
   if (state.killer !== null) return;
   const { recoil } = effects;
   const stride = getStride(state.player, blend);
+  const weapon = weapons[state.weapon];
   const rows = buffer.rows * 0.54 * (1 + recoil * 0.1);
   const swayX = Math.cos(stride.phase / 2) * stride.strength * buffer.rows * 0.03;
   const swayY = Math.abs(Math.sin(stride.phase / 2)) * stride.strength * buffer.rows * 0.022;
   blitSprite(buffer, effects.flash > 0 ? weapon.firing : weapon.idle, {
     centerColumn: buffer.columns / 2 + swayX * cellAspect,
-    bottomRow: buffer.rows * (1.03 + recoil * 0.075) + swayY,
+    bottomRow: buffer.rows * (1.03 + recoil * 0.075 + effects.lowered * 0.55) + swayY,
     columns: rows * cellAspect,
     rows,
     tint: tints.gray,

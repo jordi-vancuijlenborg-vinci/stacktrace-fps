@@ -8,6 +8,10 @@ export interface Controls {
   turn: number;
   run: boolean;
   fire: boolean;
+  /** Arme demandée au clavier, à partir de 0, ou null. */
+  weaponSlot: number | null;
+  /** Arme suivante (1) ou précédente (-1), à la molette. */
+  weaponStep: number;
   /** Pixels parcourus par la souris depuis le pas précédent. */
   mouseDeltaX: number;
 }
@@ -43,6 +47,7 @@ const statsKey = 'F2';
 const precisionKey = 'KeyP';
 const restartKey = 'KeyR';
 const fireKey = 'Space';
+const weaponKeys = ['Digit1', 'Digit2'];
 
 const gameKeys = new Set([
   ...forwardKeys,
@@ -56,10 +61,13 @@ const gameKeys = new Set([
   precisionKey,
   restartKey,
   fireKey,
+  ...weaponKeys,
 ]);
 
 /** Certains navigateurs envoient parfois un saut de souris aberrant juste après le verrouillage. */
 const maxMouseJump = 400;
+/** Un seul geste de molette envoie souvent plusieurs événements : on n'en garde qu'un. */
+const wheelPauseMs = 160;
 
 export function createInput(target: HTMLElement, handlers: InputHandlers): Input {
   const held = new Set<string>();
@@ -69,6 +77,9 @@ export function createInput(target: HTMLElement, handlers: InputHandlers): Input
   let isMouseFiring = false;
   /** Retient un appui plus court qu'un pas de simulation. */
   let hasFireRequest = false;
+  let weaponSlot: number | null = null;
+  let weaponStep = 0;
+  let lastWheelAt = -Infinity;
 
   const isHeld = (codes: readonly string[]): number => (codes.some((code) => held.has(code)) ? 1 : 0);
   const isLocked = (): boolean => document.pointerLockElement === target;
@@ -78,6 +89,8 @@ export function createInput(target: HTMLElement, handlers: InputHandlers): Input
     mouseDeltaX = 0;
     isMouseFiring = false;
     hasFireRequest = false;
+    weaponSlot = null;
+    weaponStep = 0;
   };
 
   const requestPointerLock = (): void => {
@@ -98,6 +111,7 @@ export function createInput(target: HTMLElement, handlers: InputHandlers): Input
       if (event.repeat) return;
       held.add(event.code);
       if (event.code === fireKey) hasFireRequest = true;
+      if (weaponKeys.includes(event.code)) weaponSlot = weaponKeys.indexOf(event.code);
       if (startKeys.includes(event.code)) handlers.onStart();
       if (event.code === statsKey) handlers.onToggleStats();
       if (event.code === precisionKey) handlers.onChangePrecision();
@@ -140,6 +154,15 @@ export function createInput(target: HTMLElement, handlers: InputHandlers): Input
     },
     { signal },
   );
+  target.addEventListener(
+    'wheel',
+    (event) => {
+      if (event.deltaY === 0 || event.timeStamp - lastWheelAt < wheelPauseMs) return;
+      lastWheelAt = event.timeStamp;
+      weaponStep = Math.sign(event.deltaY);
+    },
+    { signal, passive: true },
+  );
   document.addEventListener(
     'pointerlockchange',
     () => {
@@ -157,8 +180,12 @@ export function createInput(target: HTMLElement, handlers: InputHandlers): Input
         turn: isHeld(turnRightKeys) - isHeld(turnLeftKeys),
         run: isHeld(runKeys) === 1,
         fire: hasFireRequest || isMouseFiring || held.has(fireKey),
+        weaponSlot,
+        weaponStep,
         mouseDeltaX,
       };
+      weaponSlot = null;
+      weaponStep = 0;
       mouseDeltaX = 0;
       hasFireRequest = false;
       return controls;

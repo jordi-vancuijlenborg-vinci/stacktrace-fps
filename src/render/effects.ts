@@ -2,6 +2,7 @@ import { display } from '../config/display';
 import type { Vector } from '../core/math';
 import type { EnemyKind } from '../game/enemies/types';
 import type { GameEvent } from '../game/events';
+import type { WeaponKind } from '../game/weapons';
 import { text } from '../text/fr';
 import { drawText, packCell, tints, type CellBuffer, type Tint } from './cellBuffer';
 import { projectPoint, type Camera, type Projection } from './camera';
@@ -44,6 +45,10 @@ export interface LogLine {
 export interface Effects {
   /** Recul de l'arme, de 0 à 1. */
   recoil: number;
+  /** De 0 (en main) à 1 (hors de l'écran), pendant un changement d'arme. */
+  lowered: number;
+  /** Dernière arme utilisée : elle décide de ce qui s'affiche aux impacts. */
+  weapon: WeaponKind;
   /** Lumière du tir, de 0 à 1. */
   flash: number;
   /** Rouge au bord de l'écran, de 0 à 1. */
@@ -64,7 +69,19 @@ const healGlyphs = [glyphIndex('+')];
 const sparkGlyphs = [...'*+.\'`'].map(glyphIndex);
 
 export function createEffects(): Effects {
-  return { recoil: 0, flash: 0, hurt: 0, heal: 0, shake: 0, particles: [], labels: [], remains: [], log: [] };
+  return {
+    recoil: 0,
+    lowered: 0,
+    weapon: 'consoleLog',
+    flash: 0,
+    hurt: 0,
+    heal: 0,
+    shake: 0,
+    particles: [],
+    labels: [],
+    remains: [],
+    log: [],
+  };
 }
 
 function pickRandom<Item>(items: readonly Item[]): Item {
@@ -103,8 +120,11 @@ function addLog(effects: Effects, content: string, tint: Tint = tints.gray): voi
   if (effects.log.length > tuning.maxLogLines) effects.log.shift();
 }
 
+/** Un seul texte par tir, même quand plusieurs projectiles touchent. */
 function addLabel(effects: Effects, position: Vector, height: number): void {
-  effects.labels.push({ position: { ...position }, height, content: pickRandom(text.consoleOutputs), age: 0 });
+  if (effects.labels.some((label) => label.age === 0)) return;
+  const content = pickRandom(text.impacts[effects.weapon]);
+  effects.labels.push({ position: { ...position }, height, content, age: 0 });
 }
 
 /** Recule légèrement un point vers le joueur, pour qu'un impact ne soit pas caché dans le mur. */
@@ -118,13 +138,22 @@ function pullToward(position: Vector, viewer: Vector, amount: number): Vector {
 export function handleEvent(effects: Effects, event: GameEvent, viewer: Vector): void {
   switch (event.type) {
     case 'shotFired':
-      effects.recoil = 1;
+      effects.weapon = event.weapon;
+      effects.recoil = tuning.recoil[event.weapon];
       effects.flash = 1;
-      effects.shake = Math.max(effects.shake, tuning.shake.shot);
+      effects.shake = Math.max(effects.shake, tuning.shake[event.weapon]);
+      break;
+    case 'weaponChanged':
+      effects.lowered = 1;
+      effects.flash = 0;
+      break;
+    case 'ammoEmpty':
+      addLog(effects, text.log.ammoEmpty);
       break;
     case 'wallHit': {
       const position = pullToward(event.position, viewer, 0.08);
-      burst(effects, position, 0.5, 9, 1.1, tints.gray);
+      const spread = effects.weapon === 'tryCatch' ? (Math.random() - 0.5) * 0.45 : 0;
+      burst(effects, position, 0.5 + spread, 9, 1.1, tints.gray);
       addLabel(effects, position, 0.58);
       break;
     }
@@ -158,18 +187,36 @@ export function handleEvent(effects: Effects, event: GameEvent, viewer: Vector):
       effects.hurt = 1;
       break;
     case 'pickupTaken':
-      effects.heal = 1;
-      burst(effects, event.position, 0.35, 14, 1.3, tints.green);
-      addLog(effects, text.log.healed(event.amount), tints.green);
+      if (event.kind === 'health') effects.heal = 1;
+      burst(effects, event.position, 0.35, 14, 1.3, event.kind === 'health' ? tints.green : tints.gray);
+      addLog(
+        effects,
+        text.log.taken[event.kind](event.amount, event.lock),
+        event.kind === 'health' ? tints.green : tints.gray,
+      );
       break;
     case 'pickupDropped':
       burst(effects, event.position, 0.3, 8, 1, tints.green);
+      break;
+    case 'doorOpened':
+      effects.shake = Math.max(effects.shake, tuning.shake.hit);
+      addLog(effects, text.log.doorOpened(event.lock));
+      break;
+    case 'doorDenied':
+      addLog(effects, text.log.doorDenied(event.lock), tints.red);
+      break;
+    case 'trapTouched':
+      burst(effects, event.position, 0.5, 26, 2, tints.red);
+      addLog(effects, text.log.trapTouched, tints.red);
+      break;
+    case 'levelFinished':
       break;
   }
 }
 
 export function stepEffects(effects: Effects, seconds: number): void {
   effects.recoil *= Math.exp(-tuning.recoilDecay * seconds);
+  effects.lowered *= Math.exp(-tuning.raiseDecay * seconds);
   effects.shake *= Math.exp(-tuning.shakeDecay * seconds);
   effects.flash = Math.max(0, effects.flash - seconds / tuning.flashSeconds);
   effects.hurt = Math.max(0, effects.hurt - seconds * tuning.hurtDecay);

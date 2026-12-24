@@ -7,6 +7,9 @@ export const balance = {
   },
   player: {
     health: 100,
+    maxArmor: 100,
+    /** Part des dégâts absorbée par l'armure, tant qu'il en reste. */
+    armorAbsorption: 0.5,
     radius: 0.24,
     walkSpeed: 3.6,
     runSpeed: 5.4,
@@ -19,22 +22,54 @@ export const balance = {
     mouseSensitivity: 0.0022,
   },
   weapons: {
+    /** Temps pour changer d'arme. */
+    switchSeconds: 0.25,
     consoleLog: {
+      /** Projectiles par tir, et écart maximal de chaque côté de la visée. */
+      pellets: 1,
+      spread: 0,
+      /** Dégâts de chaque projectile. */
       damage: 10,
       /** Temps entre deux tirs. */
       interval: 0.26,
       range: 40,
+      /** Au-delà de `fullDamageWithin`, les dégâts baissent jusqu'à `farDamageShare` à portée maximale. */
+      fullDamageWithin: 40,
+      farDamageShare: 1,
       /** Marge ajoutée au rayon des ennemis : pardonne une visée approximative. */
       aimAssist: 0.07,
       /** Distance, en cases à parcourir, à laquelle un tir réveille les ennemis. */
       noise: 7,
       knockback: 2.6,
     },
+    tryCatch: {
+      pellets: 8,
+      spread: 0.17,
+      damage: 9,
+      interval: 0.85,
+      range: 9,
+      fullDamageWithin: 2.5,
+      farDamageShare: 0.2,
+      aimAssist: 0.02,
+      noise: 11,
+      knockback: 7,
+      startAmmo: 6,
+      ammoPerBox: 4,
+      maxAmmo: 24,
+    },
+  },
+  walls: {
+    /** `reach` : distance de réaction, à partir du corps du joueur. */
+    doors: { reach: 0.45, openSeconds: 0.5, denialInterval: 2.5 },
+    traps: { reach: 0.05, damage: 12, interval: 1.2, push: 5, noise: 12 },
+    exit: { reach: 0.1 },
   },
   pickups: {
+    reach: 0.6,
+    /** Armure donnée par la documentation, selon son âge. */
+    docs: { outdatedDoc: 10, freshDoc: 60 },
     health: {
       amount: 25,
-      reach: 0.6,
       /** Part d'un soin gagnée à chaque bug corrigé. Un soin tombe à chaque total de 1. */
       dropProgress: {
         nullPointer: 0.15,

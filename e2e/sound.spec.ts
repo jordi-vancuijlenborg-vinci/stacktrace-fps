@@ -85,9 +85,20 @@ for (const viewport of [
 
     await page.keyboard.press('Enter');
     await page.evaluate(() => {
-      window.stacktrace!.state.killer = 'concurrentModification';
+      const { state } = window.stacktrace!;
+      // Le bilan le plus long possible.
+      Object.assign(state.stats, { shots: 90, tryCatches: 12, docs: 4, outdatedDocs: 3, trapsTouched: 2 });
+      state.killer = 'concurrentModification';
     });
     await expect.poll(() => page.evaluate(() => window.stacktrace!.phase)).toBe('dead');
+    expect(await countCoveredPixels()).toBe(0);
+
+    await page.waitForTimeout(700);
+    await page.keyboard.press('Enter');
+    await page.evaluate(() => {
+      window.stacktrace!.state.isFinished = true;
+    });
+    await expect.poll(() => page.evaluate(() => window.stacktrace!.phase)).toBe('finished');
     expect(await countCoveredPixels()).toBe(0);
   });
 }

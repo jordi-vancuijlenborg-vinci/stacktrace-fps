@@ -1,4 +1,5 @@
 import { balance } from '../config/balance';
+import type { Controls } from '../core/input';
 import type { Vector } from '../core/math';
 import type { Grid } from '../world/grid';
 import { castRay, createRayHit } from '../world/raycast';
@@ -6,6 +7,10 @@ import { damageEnemy } from './damage';
 import { bodyRadius, wakeEnemy } from './enemies/enemy';
 import type { Enemy } from './enemies/types';
 import type { GameState } from './simulation';
+
+/** Armes, dans l'ordre des touches 1, 2… */
+export const weaponKinds = ['consoleLog', 'tryCatch'] as const;
+export type WeaponKind = (typeof weaponKinds)[number];
 
 export interface ShotResult {
   /** Premier ennemi touché, ou null si le tir finit dans un mur ou dans le vide. */
@@ -47,31 +52,73 @@ export function traceShot(
   };
 }
 
-export function stepWeapon(state: GameState, isFiring: boolean, seconds: number): void {
+/** Dégâts d'un projectile, selon la distance parcourue. */
+function damageAt(weapon: WeaponKind, distance: number): number {
+  const { damage, farDamageShare, fullDamageWithin, range } = balance.weapons[weapon];
+  if (distance <= fullDamageWithin) return damage;
+  const progress = Math.min(1, (distance - fullDamageWithin) / (range - fullDamageWithin));
+  return damage * (1 - progress * (1 - farDamageShare));
+}
+
+export function equipWeapon(state: GameState, weapon: WeaponKind): void {
+  if (state.weapon === weapon) return;
+  state.weapon = weapon;
+  state.weaponCooldown = Math.max(state.weaponCooldown, balance.weapons.switchSeconds);
+  state.events.push({ type: 'weaponChanged', weapon });
+}
+
+function selectWeapon(state: GameState, { weaponSlot, weaponStep }: Controls): void {
+  const { weapons } = state;
+  if (weaponSlot !== null) {
+    const wanted = weaponKinds[weaponSlot];
+    if (wanted !== undefined && weapons.includes(wanted)) equipWeapon(state, wanted);
+  } else if (weaponStep !== 0) {
+    const next = weapons.indexOf(state.weapon) + weaponStep + weapons.length;
+    equipWeapon(state, weapons[next % weapons.length] ?? state.weapon);
+  }
+}
+
+export function stepWeapon(state: GameState, controls: Controls, seconds: number): void {
   state.weaponCooldown = Math.max(0, state.weaponCooldown - seconds);
-  if (!isFiring || state.weaponCooldown > 0) return;
-  const tuning = balance.weapons.consoleLog;
-  const { player } = state;
+  selectWeapon(state, controls);
+  if (!controls.fire || state.weaponCooldown > 0) return;
+  if (state.weapon === 'tryCatch') {
+    if (state.ammo === 0) {
+      state.events.push({ type: 'ammoEmpty' });
+      equipWeapon(state, 'consoleLog');
+      return;
+    }
+    state.ammo -= 1;
+    state.stats.tryCatches += 1;
+  }
+  fireWeapon(state);
+}
+
+function fireWeapon(state: GameState): void {
+  const { player, weapon } = state;
+  const tuning = balance.weapons[weapon];
   state.weaponCooldown = tuning.interval;
   state.stats.shots += 1;
-  state.events.push({ type: 'shotFired' });
+  state.events.push({ type: 'shotFired', weapon });
 
-  const shot = traceShot(
-    state.level.grid,
-    state.enemies,
-    player.position,
-    player.angle,
-    tuning.range,
-    tuning.aimAssist,
-  );
-  if (shot.enemy !== null) {
-    state.stats.hits += 1;
-    damageEnemy(state, shot.enemy, tuning.damage, {
-      x: Math.cos(player.angle) * tuning.knockback,
-      y: Math.sin(player.angle) * tuning.knockback,
+  // Les projectiles qui touchent le même ennemi comptent pour une seule blessure.
+  const wounds = new Map<Enemy, number>();
+  for (let index = 0; index < tuning.pellets; index += 1) {
+    const angle = player.angle + tuning.spread * (((index + 0.5) / tuning.pellets) * 2 - 1);
+    const shot = traceShot(state.level.grid, state.enemies, player.position, angle, tuning.range, tuning.aimAssist);
+    if (shot.enemy !== null) {
+      wounds.set(shot.enemy, (wounds.get(shot.enemy) ?? 0) + damageAt(weapon, shot.distance));
+    } else if (shot.distance < tuning.range) {
+      state.events.push({ type: 'wallHit', position: shot.position });
+    }
+  }
+  if (wounds.size > 0) state.stats.hits += 1;
+  for (const [enemy, damage] of wounds) {
+    const push = (tuning.knockback * damage) / (tuning.damage * tuning.pellets);
+    damageEnemy(state, enemy, Math.max(1, Math.round(damage)), {
+      x: Math.cos(player.angle) * push,
+      y: Math.sin(player.angle) * push,
     });
-  } else if (shot.distance < tuning.range) {
-    state.events.push({ type: 'wallHit', position: shot.position });
   }
 
   for (const enemy of state.enemies) {

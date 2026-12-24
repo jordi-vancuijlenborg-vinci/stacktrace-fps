@@ -38,9 +38,12 @@ export const display = {
   minRowsPerColumn: 0.31,
   minCellWidth: 4,
   effects: {
-    shake: { shot: 0.3, hit: 0.35, kill: 0.75, hurt: 1 },
+    shake: { consoleLog: 0.3, tryCatch: 1.1, hit: 0.35, kill: 0.75, hurt: 1 },
     shakeDecay: 8,
+    recoil: { consoleLog: 1, tryCatch: 2.4 },
     recoilDecay: 13,
+    /** Vitesse à laquelle une arme remonte après un changement. */
+    raiseDecay: 9,
     flashSeconds: 0.075,
     /** Vitesse à laquelle le rouge quitte le bord de l'écran. */
     hurtDecay: 1.7,
@@ -52,7 +55,7 @@ export const display = {
   },
   /** Durée d'affichage d'un message bref, en millisecondes. */
   noticeMs: 1600,
-  /** Délai avant de pouvoir relancer la partie après une mort, en millisecondes. */
+  /** Délai avant de pouvoir relancer la partie après la fin d'une partie, en millisecondes. */
   deathDelayMs: 700,
   /** Nombre maximal de pixels calculés par image, pour rester fluide en 4K. */
   maxPixels: 4_000_000,
@@ -63,7 +66,12 @@ export const display = {
   shadeLevels: 16,
   /** Part des autres couleurs gardée dans le rouge et dans le vert. */
   tintFade: 0.17,
-  pickups: { size: 0.4, elevation: 0.16, hover: 0.035, turnsPerSecond: 0.42 },
+  pickups: {
+    sizes: { health: 0.4, outdatedDoc: 0.42, freshDoc: 0.42, tryCatch: 0.62, ammo: 0.36, key: 0.42 },
+    elevation: 0.16,
+    hover: 0.035,
+    turnsPerSecond: 0.42,
+  },
   /** Hauteur, en fraction d'écran, d'un mur situé à une case. */
   wallScale: 1.1,
   /** Distance à laquelle la lumière est divisée par deux. */

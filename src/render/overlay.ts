@@ -1,5 +1,6 @@
 import type { Precision } from '../config/display';
 import type { GameState } from '../game/simulation';
+import { summarizeRun } from '../game/report';
 import { text } from '../text/fr';
 import {
   clearArea,
@@ -84,30 +85,51 @@ export function drawPauseOverlay(buffer: CellBuffer, precision: Precision, time:
 
 export function drawDeathOverlay(buffer: CellBuffer, state: GameState, time: number): void {
   if (state.killer === null) return;
-  const { prompt, stats, title, trace } = text.death;
-  const { hits, kills, shots } = state.stats;
-  const lines = trace(text.enemies[state.killer]);
-  let row = openPanel(buffer, 90, pixelFontHeight + lines.length + 12);
+  const { prompt, title, trace } = text.death;
+  const killer = state.killer === 'trap' ? text.trapError : text.enemies[state.killer];
+  const lines = trace(summarizeRun(state), killer);
+  let row = openPanel(buffer, 90, pixelFontHeight + lines.length + 8);
   drawBigTitle(buffer, row, title, tints.red);
   row += pixelFontHeight + 2;
   drawBlock(buffer, row, lines, 0.75);
-  row += lines.length + 1;
-  drawCenteredText(buffer, row, stats(kills, shots, Math.round((hits / Math.max(1, shots)) * 100)), 0.5);
-  drawPrompt(buffer, row + 3, prompt, time);
+  drawPrompt(buffer, row + lines.length + 2, prompt, time);
+}
+
+export function drawFinishOverlay(buffer: CellBuffer, state: GameState, time: number): void {
+  const { next, prompt, report, subtitle, title } = text.finish;
+  const lines = report(summarizeRun(state));
+  let row = openPanel(buffer, 80, pixelFontHeight + lines.length + 12);
+  drawBigTitle(buffer, row, title);
+  row += pixelFontHeight + 1;
+  drawCenteredText(buffer, row, subtitle, 0.75);
+  drawBlock(buffer, row + 2, lines, 0.65);
+  row += lines.length + 3;
+  drawCenteredText(buffer, row, next, 0.5);
+  drawPrompt(buffer, row + 2, prompt, time);
+}
+
+/** Jauge de dix cases, avec son pourcentage. */
+function drawGauge(buffer: CellBuffer, row: number, label: string, value: number, tint: Tint): void {
+  const bar = '#'.repeat(Math.ceil(value / 10)).padEnd(10, '.');
+  drawText(buffer, 2, row, `${label} [${bar}] ${value} %`, 1, tint);
 }
 
 export function drawHud(buffer: CellBuffer, state: GameState, log: readonly LogLine[]): void {
+  const { hud } = text;
   const row = buffer.rows - 2;
-  const { health } = state.player;
-  const isLow = health <= 30;
-  const bar = '#'.repeat(Math.ceil(health / 10)).padEnd(10, '.');
-  drawText(buffer, 2, row, `${text.hud.health} [${bar}] ${health} %`, 1, isLow ? tints.red : tints.gray);
+  const { armor, health } = state.player;
+  drawGauge(buffer, row, hud.health, health, health <= 30 ? tints.red : tints.gray);
+  if (armor > 0) drawGauge(buffer, row - 1, hud.armor, armor, tints.gray);
+  if (state.keys.length > 0) drawText(buffer, 2, row - (armor > 0 ? 2 : 1), hud.keys(state.keys), 0.7);
 
   const right = (content: string): number => buffer.columns - content.length - 2;
   // Sur un petit écran, la place revient à la vie du joueur.
-  if (buffer.columns >= 100) {
-    drawText(buffer, right(text.hud.weapon), row - 1, text.hud.weapon);
-    drawText(buffer, right(text.hud.ammo), row, text.hud.ammo, 0.5);
+  if (buffer.columns >= 60) {
+    const weapon = hud.weapons[state.weapon];
+    const ammo = hud.ammo[state.weapon](state.ammo);
+    const isEmpty = state.weapon === 'tryCatch' && state.ammo === 0;
+    drawText(buffer, right(weapon), row - 1, weapon);
+    drawText(buffer, right(ammo), row, ammo, isEmpty ? 1 : 0.5, isEmpty ? tints.red : tints.gray);
   }
   const bugs = text.hud.bugs(state.enemies.length);
   drawText(buffer, right(bugs), 1, bugs, 0.9, state.enemies.length > 0 ? tints.red : tints.gray);

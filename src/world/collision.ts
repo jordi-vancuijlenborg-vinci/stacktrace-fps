@@ -1,5 +1,5 @@
 import { clamp, type Vector } from '../core/math';
-import { isSolid, type Grid } from './grid';
+import { isSolid, wallKindAt, type Grid, type WallKind } from './grid';
 
 /** Indique si un cercle chevauche au moins un mur. */
 export function overlapsWall(grid: Grid, position: Vector, radius: number): boolean {
@@ -12,6 +12,29 @@ export function overlapsWall(grid: Grid, position: Vector, radius: number): bool
     }
   }
   return false;
+}
+
+export interface NearbyWall {
+  /** Indice de la case dans la grille. */
+  cell: number;
+  kind: WallKind;
+  distance: number;
+  /** Point du mur le plus proche de la position donnée. */
+  nearest: Vector;
+}
+
+/** Murs situés à moins de `reach` d'un point. */
+export function findWallsWithin(grid: Grid, position: Vector, reach: number): NearbyWall[] {
+  const walls: NearbyWall[] = [];
+  for (let y = Math.floor(position.y - reach); y <= Math.floor(position.y + reach); y += 1) {
+    for (let x = Math.floor(position.x - reach); x <= Math.floor(position.x + reach); x += 1) {
+      if (x < 0 || y < 0 || x >= grid.width || y >= grid.height || !isSolid(grid, x, y)) continue;
+      const nearest = { x: clamp(position.x, x, x + 1), y: clamp(position.y, y, y + 1) };
+      const distance = Math.hypot(position.x - nearest.x, position.y - nearest.y);
+      if (distance <= reach) walls.push({ cell: y * grid.width + x, kind: wallKindAt(grid, x, y), distance, nearest });
+    }
+  }
+  return walls;
 }
 
 /**
