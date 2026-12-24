@@ -69,20 +69,30 @@ export function mountGame(container: HTMLElement): Game {
       cssWidth: container.clientWidth,
       cssHeight: container.clientHeight,
       targetColumns: display.precisionColumns[settings.precision],
+      font: display.worldFont,
       isTransparent: false,
     });
     worldRenderer = createWorldRenderer(level, worldScreen.buffer.columns);
   };
-  const resize = (): void => {
-    resizeWorld();
+  const resizeInterface = (): void => {
     interfaceScreen = createScreen(interfaceCanvas, {
       cssWidth: container.clientWidth,
       cssHeight: container.clientHeight,
       targetColumns: display.interfaceColumns,
+      font: display.interfaceFont,
       isTransparent: true,
     });
   };
+  const resize = (): void => {
+    resizeWorld();
+    resizeInterface();
+  };
   resize();
+  // Les glyphes sont dessinés d'avance : il faut les refaire quand la police est arrivée.
+  let isDisposed = false;
+  void document.fonts.load('18px Monocraft').then(() => {
+    if (!isDisposed) resizeInterface();
+  }, () => undefined);
 
   const setPhase = (next: Phase): void => {
     phase = next;
@@ -222,6 +232,7 @@ export function mountGame(container: HTMLElement): Game {
     },
     readFrame: () => `${readText(interfaceScreen.buffer)}\n${readText(worldScreen.buffer)}`,
     dispose() {
+      isDisposed = true;
       cancelAnimationFrame(animationFrame);
       resizeObserver.disconnect();
       input.dispose();

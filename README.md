@@ -59,3 +59,5 @@ npm run build     # build statique dans dist/
 ## Auteur
 
 Jordi van Cuijlenborg
+
+Police des textes : [Monocraft](https://github.com/IdreesInc/Monocraft) d'Idrees Hassan, réduite aux caractères utilisés, sous [licence OFL 1.1](public/fonts/Monocraft-LICENSE.txt).
