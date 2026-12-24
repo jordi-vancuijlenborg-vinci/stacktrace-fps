@@ -1,10 +1,13 @@
 import type { Precision } from '../config/display';
+import { balance } from '../config/balance';
+import { display } from '../config/display';
 import type { GameState } from '../game/simulation';
 import { summarizeRun } from '../game/report';
 import { text } from '../text/fr';
 import {
   clearArea,
   drawCenteredText,
+  drawRainbowText,
   drawText,
   tints,
   type CellBuffer,
@@ -139,8 +142,10 @@ export function drawHud(buffer: CellBuffer, state: GameState, log: readonly LogL
   // Sur un petit écran, la place revient à la vie du joueur.
   if (buffer.columns >= 60) {
     const weapon = hud.weapons[state.weapon];
-    const ammo = hud.ammo[state.weapon](state.weapon === 'gitRevert' ? state.reverts : state.ammo);
-    const isEmpty = state.weapon === 'tryCatch' && state.ammo === 0;
+    const count = state.weapon === 'gitRevert' ? state.reverts : state.ammo;
+    const isFree = state.starTime > 0 && state.weapon !== 'gitRevert';
+    const ammo = isFree ? text.star.ammo : hud.ammo[state.weapon](count);
+    const isEmpty = state.weapon === 'tryCatch' && state.ammo === 0 && !isFree;
     drawText(buffer, right(weapon), row - 1, weapon);
     drawText(buffer, right(ammo), row, ammo, isEmpty ? 1 : 0.5, isEmpty ? tints.red : tints.gray);
   }
@@ -150,11 +155,28 @@ export function drawHud(buffer: CellBuffer, state: GameState, log: readonly LogL
     const brightness = Math.min(0.9, 4.5 - line.age);
     drawText(buffer, 2, 2 + index, line.content, brightness, line.tint);
   });
-  if (state.enemies.length === 0 && state.stats.kills > 0) {
+  if (state.starTime > 0) drawStarHud(buffer, state.starTime);
+  else if (state.enemies.length === 0 && state.stats.kills > 0) {
     text.cleared.forEach((line, index) => {
       drawCenteredText(buffer, Math.floor(buffer.rows * 0.22) + index * 2, line, index === 0 ? 1 : 0.6);
     });
   }
+}
+
+/** Temps d'étoile restant, et bref message quand on vient de la prendre. */
+function drawStarHud(buffer: CellBuffer, starTime: number): void {
+  const { announce, gauge } = text.star;
+  const { rainbowSpeed, starNoticeSeconds } = display.effects;
+  const { seconds } = balance.star;
+  const phase = starTime * -rainbowSpeed;
+  const bar = '*'.repeat(Math.ceil((starTime / seconds) * 10)).padEnd(10, '.');
+  const line = `${gauge} [${bar}] ${String(Math.ceil(starTime)).padStart(2)} s`;
+  drawRainbowText(buffer, buffer.columns - line.length - 2, 3, line, phase);
+  if (seconds - starTime > starNoticeSeconds) return;
+  announce.forEach((content, index) => {
+    const column = Math.floor((buffer.columns - content.length) / 2);
+    drawRainbowText(buffer, column, Math.floor(buffer.rows * 0.3) + index * 2, content, phase);
+  });
 }
 
 export function drawCrosshair(buffer: CellBuffer): void {

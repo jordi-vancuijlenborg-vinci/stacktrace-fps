@@ -4,7 +4,7 @@ import type { Enemy } from './enemies/types';
 import type { GameState } from './simulation';
 import { equipWeapon } from './weapons';
 
-export type PickupKind = 'health' | 'outdatedDoc' | 'freshDoc' | 'tryCatch' | 'ammo' | 'gitRevert' | 'key';
+export type PickupKind = 'health' | 'outdatedDoc' | 'freshDoc' | 'tryCatch' | 'ammo' | 'gitRevert' | 'star' | 'key';
 
 export interface Pickup {
   readonly id: number;
@@ -67,6 +67,13 @@ function takePickup(state: GameState, { kind, lock }: Pickup): number | null {
       if (!state.weapons.includes(kind)) state.weapons.push(kind);
       state.reverts += 1;
       return 1;
+    case 'star':
+      state.starTime = balance.star.seconds;
+      // Le `git revert` ne tire pas tout seul : une arme à feu prend sa place.
+      if (state.weapon === 'gitRevert') {
+        equipWeapon(state, state.weapons.includes('tryCatch') ? 'tryCatch' : 'consoleLog');
+      }
+      return balance.star.seconds;
     case 'key':
       if (lock !== undefined) state.keys.push(lock);
       return 1;

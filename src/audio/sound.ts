@@ -41,8 +41,20 @@ const pickupTunes: Readonly<Record<PickupKind, readonly number[]>> = {
   tryCatch: [262, 330, 392, 523, 392, 523],
   ammo: [392, 523],
   gitRevert: [1047, 784, 523, 392, 262, 523],
+  star: [523, 659, 784, 1047, 1319, 1568, 2093],
   key: [988, 1319, 1976],
 };
+
+/** Musique de l'étoile : quatre accords de deux secondes, égrenés note par note. */
+const starChords = [
+  [349, 440, 523, 659],
+  [392, 494, 587, 784],
+  [330, 392, 494, 659],
+  [440, 523, 659, 880],
+] as const;
+const starPattern = [0, 1, 2, 3, 2, 1, 2, 3, 0, 2, 3, 2, 1, 3, 2, 1] as const;
+/** Volume d'un tir automatique : la musique doit rester audible. */
+const automaticVolume = 0.45;
 
 /** L'oreille perçoit le volume de façon non linéaire : le carré rend le curseur régulier. */
 function gainFor(volume: number): number {
@@ -139,18 +151,21 @@ export function createSound(initialVolume: number): Sound {
       const output = place === null ? master : createSpatialOutput(place, listener);
       if (output === null) return;
       switch (event.type) {
-        case 'shotFired':
+        case 'shotFired': {
+          const share = event.isAutomatic ? automaticVolume : 1;
           if (event.weapon === 'tryCatch') {
-            playNoise(output, { filter: 'lowpass', from: 7000, to: 120, seconds: 0.42, volume: 1.1 });
-            playTone(output, { type: 'square', from: 190, to: 32, seconds: 0.28, volume: 0.7 });
+            playNoise(output, { filter: 'lowpass', from: 7000, to: 120, seconds: 0.42, volume: 1.1 * share });
+            playTone(output, { type: 'square', from: 190, to: 32, seconds: 0.28, volume: 0.7 * share });
+            if (event.isAutomatic) break;
             // Le réarmement, en deux temps.
             playNoise(output, { filter: 'bandpass', from: 1900, to: 1300, seconds: 0.06, volume: 0.6, delay: 0.42 });
             playNoise(output, { filter: 'bandpass', from: 2600, to: 1900, seconds: 0.07, volume: 0.7, delay: 0.56 });
             break;
           }
-          playNoise(output, { filter: 'lowpass', from: 5200, to: 260, seconds: 0.17, volume: 0.85 });
-          playTone(output, { type: 'square', from: 420, to: 65, seconds: 0.12, volume: 0.42 });
+          playNoise(output, { filter: 'lowpass', from: 5200, to: 260, seconds: 0.17, volume: 0.85 * share });
+          playTone(output, { type: 'square', from: 420, to: 65, seconds: 0.12, volume: 0.42 * share });
           break;
+        }
         case 'wallHit':
           playNoise(output, { filter: 'highpass', from: 2600, to: 5200, seconds: 0.05, volume: 0.4 });
           break;
@@ -213,6 +228,23 @@ export function createSound(initialVolume: number): Sound {
           for (const delay of [0, 0.22, 0.44]) {
             playTone(master, { type: 'square', from: 880, to: 620, seconds: 0.18, volume: 0.35, delay });
           }
+          break;
+        case 'starBeat': {
+          const chord = starChords[Math.floor(event.beat / starPattern.length) % starChords.length] ?? starChords[0];
+          const note = chord[starPattern[event.beat % starPattern.length] ?? 0];
+          // À l'approche de la fin, tout monte d'un ton.
+          const pitch = event.isEnding ? 1.122 : 1;
+          playTone(master, { type: 'square', from: note * pitch, to: note * pitch, seconds: 0.12, volume: 0.2 });
+          if (event.beat % 4 === 0) {
+            const bass = (chord[0] / 2) * pitch;
+            playTone(master, { type: 'triangle', from: bass, to: bass, seconds: 0.36, volume: 0.6 });
+          }
+          break;
+        }
+        case 'starEnded':
+          [784, 587, 392, 196].forEach((from, index) => {
+            playTone(output, { type: 'square', from, to: from * 0.94, seconds: 0.16, volume: 0.3, delay: index * 0.1 });
+          });
           break;
         case 'levelFinished':
           [392, 523, 659, 784, 1047].forEach((from, index) => {

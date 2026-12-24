@@ -1,5 +1,8 @@
 import { display } from '../config/display';
 import { glyphIndex, glyphs } from './glyphs';
+import { rainbowTint, tints, type Tint } from './palette';
+
+export { tints, type Tint };
 
 /**
  * Grille de caractères à afficher. Chaque cellule regroupe un glyphe (bits 0 à 7),
@@ -10,10 +13,6 @@ export interface CellBuffer {
   readonly rows: number;
   readonly cells: Uint16Array;
 }
-
-/** Teintes, dont la couleur est définie dans `palette.ts`. Le jeu est monochrome. Le rouge est réservé aux bugs et au danger, le vert aux soins. */
-export const tints = { gray: 0, red: 1, green: 2 } as const;
-export type Tint = (typeof tints)[keyof typeof tints];
 
 const brightest = display.shadeLevels - 1;
 /** Vide noir et opaque. La valeur 0 est aussi un vide, mais transparent sur le calque des textes. */
@@ -59,6 +58,19 @@ export function drawCenteredText(
   drawText(buffer, column, row, content, brightness, tint);
 }
 
+/** Texte dont chaque lettre a sa couleur. `phase` fait défiler l'arc-en-ciel. */
+export function drawRainbowText(
+  buffer: CellBuffer,
+  column: number,
+  row: number,
+  content: string,
+  phase: number,
+): void {
+  [...content].forEach((character, index) => {
+    drawText(buffer, column + index, row, character, 1, rainbowTint(index / 24 - phase));
+  });
+}
+
 /** Assombrit tout le décor, pour qu'un texte reste lisible par-dessus. */
 export function dimBuffer(buffer: CellBuffer, factor: number): void {
   for (let index = 0; index < buffer.cells.length; index += 1) {
@@ -68,8 +80,17 @@ export function dimBuffer(buffer: CellBuffer, factor: number): void {
   }
 }
 
-/** Teinte les bords de l'image, pour une blessure ou un soin. `strength` va de 0 à 1. */
-export function drawTintedBorder(buffer: CellBuffer, strength: number, tint: Tint): void {
+/**
+ * Teinte les bords de l'image, pour une blessure ou un soin. `strength` va de 0 à 1.
+ * Une fonction peut donner la teinte selon la position, de -1 à 1 sur chaque axe.
+ * Avec `keepsColors`, ce qui est déjà coloré le reste : un bug doit rester rouge.
+ */
+export function drawTintedBorder(
+  buffer: CellBuffer,
+  strength: number,
+  tint: Tint | ((x: number, y: number) => Tint),
+  keepsColors = false,
+): void {
   if (strength <= 0) return;
   const { cells, columns, rows } = buffer;
   const glyph = glyphIndex(':');
@@ -80,8 +101,13 @@ export function drawTintedBorder(buffer: CellBuffer, strength: number, tint: Tin
       const edge = (Math.max(vertical, horizontal) - 1 + strength * 0.45) * 2.5;
       if (edge <= 0) continue;
       const cell = cells[row * columns + column] ?? 0;
+      if (keepsColors && cell >> 12 !== tints.gray) continue;
       const brightness = Math.max(((cell >> 8) & 15) / brightest, Math.min(0.8, edge));
-      cells[row * columns + column] = packCell((cell & 0xff) || glyph, brightness, tint);
+      cells[row * columns + column] = packCell(
+        (cell & 0xff) || glyph,
+        brightness,
+        typeof tint === 'number' ? tint : tint((column / columns - 0.5) * 2, (row / rows - 0.5) * 2),
+      );
     }
   }
 }

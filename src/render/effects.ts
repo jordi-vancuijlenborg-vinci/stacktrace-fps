@@ -1,12 +1,14 @@
 import { display } from '../config/display';
+import { balance } from '../config/balance';
 import type { Vector } from '../core/math';
 import type { EnemyKind } from '../game/enemies/types';
 import type { GameEvent } from '../game/events';
 import type { GunKind } from '../game/weapons';
 import { text } from '../text/fr';
-import { drawText, packCell, tints, type CellBuffer, type Tint } from './cellBuffer';
+import { drawText, drawTintedBorder, packCell, tints, type CellBuffer, type Tint } from './cellBuffer';
 import { projectPoint, type Camera, type Projection } from './camera';
 import { glyphIndex } from './glyphs';
+import { rainbowTint } from './palette';
 
 interface Particle {
   position: Vector;
@@ -55,6 +57,8 @@ export interface Effects {
   hurt: number;
   /** Vert au bord de l'écran, de 0 à 1. */
   heal: number;
+  /** Vrai tant que l'étoile est active : les étincelles prennent toutes les couleurs. */
+  isRainbow: boolean;
   shake: number;
   particles: Particle[];
   labels: Label[];
@@ -76,6 +80,7 @@ export function createEffects(): Effects {
     flash: 0,
     hurt: 0,
     heal: 0,
+    isRainbow: false,
     shake: 0,
     particles: [],
     labels: [],
@@ -110,7 +115,7 @@ function burst(
       age: 0,
       life: 0.35 + Math.random() * (tint === tints.gray ? 0.25 : 0.7),
       glyph: pickRandom(glyphs),
-      tint,
+      tint: tint === tints.gray && effects.isRainbow ? rainbowTint(Math.random()) : tint,
     });
   }
 }
@@ -141,7 +146,10 @@ export function handleEvent(effects: Effects, event: GameEvent, viewer: Vector):
       effects.weapon = event.weapon;
       effects.recoil = tuning.recoil[event.weapon];
       effects.flash = 1;
-      effects.shake = Math.max(effects.shake, tuning.shake[event.weapon]);
+      effects.shake = Math.max(
+        effects.shake,
+        tuning.shake[event.weapon] * (event.isAutomatic ? tuning.automaticShake : 1),
+      );
       break;
     case 'weaponChanged':
       effects.lowered = 1;
@@ -197,11 +205,12 @@ export function handleEvent(effects: Effects, event: GameEvent, viewer: Vector):
       break;
     case 'pickupTaken':
       if (event.kind === 'health') effects.heal = 1;
-      burst(effects, event.position, 0.35, 14, 1.3, event.kind === 'health' ? tints.green : tints.gray);
+      if (event.kind === 'star') effects.isRainbow = true;
+      burst(effects, event.position, 0.35, event.kind === 'star' ? 70 : 14, 1.3, event.kind === 'health' ? tints.green : tints.gray);
       addLog(
         effects,
         text.log.taken[event.kind](event.amount, event.lock),
-        event.kind === 'health' ? tints.green : tints.gray,
+        event.kind === 'health' ? tints.green : event.kind === 'star' ? tints.gold : tints.gray,
       );
       break;
     case 'pickupDropped':
@@ -218,6 +227,11 @@ export function handleEvent(effects: Effects, event: GameEvent, viewer: Vector):
       burst(effects, event.position, 0.5, 26, 2, tints.red);
       addLog(effects, text.log.trapTouched, tints.red);
       break;
+    case 'starEnded':
+      effects.isRainbow = false;
+      addLog(effects, text.log.starEnded, tints.gold);
+      break;
+    case 'starBeat':
     case 'levelFinished':
       break;
   }
@@ -249,6 +263,21 @@ export function stepEffects(effects: Effects, seconds: number): void {
   effects.labels = effects.labels.filter((label) => label.age < tuning.labelSeconds);
   effects.remains = effects.remains.filter((remains) => remains.age < remains.life);
   effects.log = effects.log.filter((line) => line.age < tuning.logSeconds);
+}
+
+/** Force de l'arc-en-ciel, de 0 à 1. Il clignote avant de disparaître, sauf si les animations sont réduites. */
+function rainbowStrength(starTime: number, isStill: boolean): number {
+  if (starTime <= 0) return 0;
+  if (isStill || starTime > balance.star.warningSeconds) return 1;
+  return Math.floor(starTime * tuning.starBlinks * 2) % 2 === 0 ? 0.35 : 1;
+}
+
+/** Arc-en-ciel qui tourne au bord de l'écran tant que l'étoile est active. */
+export function drawStarBorder(buffer: CellBuffer, starTime: number, isStill: boolean): void {
+  const turn = isStill ? 0 : starTime * tuning.rainbowSpeed;
+  const strength = rainbowStrength(starTime, isStill);
+  const tintAt = (x: number, y: number): Tint => rainbowTint(Math.atan2(y, x) / (Math.PI * 2) + turn);
+  drawTintedBorder(buffer, strength * 0.8, tintAt, true);
 }
 
 /** Ajoute les secousses et le recul à la caméra. */

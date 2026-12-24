@@ -3,6 +3,7 @@ import { findWallsWithin } from '../world/collision';
 import { damagePlayer } from './damage';
 import { wakeEnemy } from './enemies/enemy';
 import type { GameState } from './simulation';
+import { hasStar } from './star';
 
 const { doors, exit, traps } = balance.walls;
 
@@ -52,7 +53,7 @@ function approachDoor(state: GameState, cell: number): void {
 
 /** C'était écrit dessus. */
 function touchTrap(state: GameState, contact: { x: number; y: number }): void {
-  if (state.trapCooldown > 0) return;
+  if (state.trapCooldown > 0 || hasStar(state)) return;
   const { player } = state;
   state.trapCooldown = traps.interval;
   state.stats.trapsTouched += 1;

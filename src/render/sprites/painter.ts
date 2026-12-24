@@ -1,6 +1,6 @@
 /** Matière d'un pixel : vide, corps teinté (rouge pour un bug, vert pour un soin) ou partie blanche (yeux, crocs, arme). */
 export const materials = { none: 0, body: 1, white: 2 } as const;
-type Material = 1 | 2;
+export type Material = 1 | 2;
 
 /** Image carrée en niveaux de lumière, avec des versions réduites pour l'affichage de loin. */
 export interface SpriteFrame {

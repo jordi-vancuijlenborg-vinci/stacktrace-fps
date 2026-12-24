@@ -6,6 +6,7 @@ import type { Enemy } from './enemies/types';
 import type { Killer } from './events';
 import { countTowardDrop } from './pickups';
 import type { GameState } from './simulation';
+import { hasStar } from './star';
 
 /** Blesse un ennemi. `push` est la vitesse que l'impact lui donne. */
 export function damageEnemy(state: GameState, enemy: Enemy, amount: number, push: Vector): void {
@@ -36,7 +37,7 @@ export function damagePlayer(
   source: { readonly kind: Killer; readonly position: Vector },
 ): void {
   const { player } = state;
-  if (player.health <= 0) return;
+  if (player.health <= 0 || hasStar(state)) return;
   const absorbed = Math.min(player.armor, Math.round(amount * balance.player.armorAbsorption));
   const damage = amount - absorbed;
   player.armor -= absorbed;

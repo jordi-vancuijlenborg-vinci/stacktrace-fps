@@ -66,6 +66,16 @@ export const balance = {
       refusalSeconds: 0.8,
     },
   },
+  /** Étoile : invincibilité et tir automatique, sans dépenser de munitions. */
+  star: {
+    seconds: 20,
+    /** L'effet clignote pendant les dernières secondes. */
+    warningSeconds: 3,
+    /** Cadence de tir, multipliée par ce nombre. */
+    fireRate: 2.2,
+    /** Durée d'une note de la musique. */
+    beatSeconds: 0.125,
+  },
   walls: {
     /** `reach` : distance de réaction, à partir du corps du joueur. */
     doors: { reach: 0.45, openSeconds: 0.5, denialInterval: 2.5 },

@@ -95,6 +95,11 @@ export const text = {
     ],
   },
   cleared: ['Aucun bug connu. Ne dis surtout pas ça à voix haute.', 'La sortie n’a pas été testée, mais elle existe.'],
+  star: {
+    gauge: 'ÉTOILE',
+    ammo: 'munitions : ton ego',
+    announce: ['Quelqu’un a mis une étoile à ton dépôt.', 'Ton ego te rend intouchable.'],
+  },
   walls: {
     door: ['SSH'],
     trap: ['// NE PAS', 'TOUCHER'],
@@ -130,8 +135,10 @@ export const text = {
       tryCatch: (amount: number, _lock: string) => `[git]     try/catch récupéré, avec ${amount} blocs try`,
       ammo: (amount: number, _lock: string) => `[git]     +${amount} blocs try`,
       gitRevert: (_amount: number, _lock: string) => '[git]     git revert récupéré : touche 3, une seule fois',
+      star: (amount: number, _lock: string) => `[github]  ta première étoile ! Intouchable pendant ${amount} s`,
       key: (_amount: number, lock: string) => `[ssh]     clé « ${lock.toLowerCase()} » trouvée dans un dépôt public`,
     },
+    starEnded: "[github]  étoile retirée : c'était un clic par erreur",
     ammoEmpty: '[catch]   plus aucun bloc try. Retour au console.log.',
     revertStarted: (count: number) =>
       `[git]     ${count} bug${count > 1 ? 's' : ''} annulé${count > 1 ? 's' : ''}. L'auteur n'a pas été prévenu.`,

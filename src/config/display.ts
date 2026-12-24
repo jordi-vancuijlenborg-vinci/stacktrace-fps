@@ -52,6 +52,13 @@ export const display = {
     labelSeconds: 0.7,
     logSeconds: 4.5,
     maxLogLines: 5,
+    /** Part de la secousse gardée quand l'arme tire toute seule : vingt secondes, c'est long. */
+    automaticShake: 0.4,
+    /** Tours de l'arc-en-ciel par seconde. */
+    rainbowSpeed: 0.55,
+    /** Clignotements par seconde quand l'étoile s'achève. Au-delà de trois, l'effet deviendrait gênant. */
+    starBlinks: 2.5,
+    starNoticeSeconds: 2.8,
   },
   /** Durée d'affichage d'un message bref, en millisecondes. */
   noticeMs: 1600,
@@ -69,8 +76,10 @@ export const display = {
   shadeLevels: 16,
   /** Part des autres couleurs gardée dans le rouge et dans le vert. */
   tintFade: 0.17,
+  /** Part de blanc dans l'arc-en-ciel. */
+  rainbowFade: 0.22,
   pickups: {
-    sizes: { health: 0.4, outdatedDoc: 0.42, freshDoc: 0.42, tryCatch: 0.62, ammo: 0.36, gitRevert: 0.56, key: 0.42 },
+    sizes: { health: 0.4, outdatedDoc: 0.42, freshDoc: 0.42, tryCatch: 0.62, ammo: 0.36, gitRevert: 0.56, star: 0.6, key: 0.42 },
     elevation: 0.16,
     hover: 0.035,
     turnsPerSecond: 0.42,
