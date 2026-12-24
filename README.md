@@ -34,6 +34,8 @@ Puis ouvre <http://localhost:5173>.
 - **MemoryLeak** : lente, mais grossit tant que personne ne la corrige.
 - **ConcurrentModificationException** : existe à deux endroits et saute de l'un à l'autre.
 
+Pour tenir le coup, ramasse les croix vertes : c'est du café. Quelques-unes sont posées dans le niveau, d'autres tombent des bugs corrigés.
+
 Ton arme : `console.log`. Dégâts faibles, munitions infinies, hélas.
 
 ## État du projet
