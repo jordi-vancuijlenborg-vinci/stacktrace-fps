@@ -1,4 +1,4 @@
-import { display } from '../config/display';
+import { display, type CellFont } from '../config/display';
 import { createCellBuffer, type CellBuffer } from './cellBuffer';
 import { glyphs } from './glyphs';
 
@@ -21,12 +21,41 @@ function getContext(
   return context;
 }
 
+/** Choisit le corps qui remplit une cellule et renvoie la hauteur de la ligne de base. */
+function selectFont(
+  context: CanvasRenderingContext2D,
+  { family, pixelGrid, weight }: CellFont,
+  cellWidth: number,
+  cellHeight: number,
+): number {
+  if (pixelGrid !== undefined) {
+    const scale = cellWidth / pixelGrid.width;
+    context.font = `${weight} ${pixelGrid.size * scale}px ${family}`;
+    return pixelGrid.baseline * scale;
+  }
+  context.font = `${weight} 100px ${family}`;
+  const fontSize = (cellWidth / context.measureText('M').width) * 100;
+  context.font = `${weight} ${fontSize}px ${family}`;
+  return Math.round((cellHeight + context.measureText('M').actualBoundingBoxAscent) / 2);
+}
+
+function getCellSize({ pixelGrid }: CellFont, wantedWidth: number): { width: number; height: number } {
+  if (pixelGrid !== undefined) {
+    // Arrondi vers le haut : une police pixel trop petite devient vite illisible.
+    const scale = Math.max(1, Math.ceil(wantedWidth / pixelGrid.width - 0.1));
+    return { width: pixelGrid.width * scale, height: pixelGrid.height * scale };
+  }
+  const width = Math.max(display.minCellWidth, Math.floor(wantedWidth));
+  return { width, height: Math.round(width * display.cellAspect) };
+}
+
 /**
  * Dessine chaque glyphe dans chaque niveau de gris, puis de rouge, et renvoie les pixels.
  * Les tuiles se suivent en mémoire : la tuile n commence à `n * largeur * hauteur`.
  * Le niveau 0 est vide : noir pour le décor, transparent pour le calque des textes.
  */
 function createGlyphAtlas(
+  font: CellFont,
   cellWidth: number,
   cellHeight: number,
   isTransparent: boolean,
@@ -35,11 +64,7 @@ function createGlyphAtlas(
   canvas.width = cellWidth;
   canvas.height = cellHeight;
   const context = getContext(canvas, { willReadFrequently: true });
-  context.font = `600 100px ${display.fontFamily}`;
-  const fontSize = (cellWidth / context.measureText('M').width) * 100;
-  context.font = `600 ${fontSize}px ${display.fontFamily}`;
-  const capital = context.measureText('M');
-  const baseline = Math.round((cellHeight + capital.actualBoundingBoxAscent) / 2);
+  const baseline = selectFont(context, font, cellWidth, cellHeight);
 
   const tileSize = cellWidth * cellHeight;
   const paletteSize = display.shadeLevels * glyphs.length * tileSize;
@@ -72,12 +97,13 @@ export interface ScreenOptions {
   cssHeight: number;
   /** Nombre de colonnes voulu. Le nombre réel dépend de la taille de l'écran. */
   targetColumns: number;
+  font: CellFont;
   isTransparent: boolean;
 }
 
 /** Ajuste le canvas à la zone disponible, en pixels réels de l'écran. */
 export function createScreen(canvas: HTMLCanvasElement, options: ScreenOptions): Screen {
-  const { cssWidth, cssHeight, isTransparent, targetColumns } = options;
+  const { cssWidth, cssHeight, font, isTransparent, targetColumns } = options;
   // Au-delà d'une certaine taille, l'image est calculée plus petite puis agrandie par le navigateur.
   const deviceRatio = window.devicePixelRatio || 1;
   const largestRatio = Math.sqrt(display.maxPixels / Math.max(1, cssWidth * cssHeight));
@@ -86,8 +112,7 @@ export function createScreen(canvas: HTMLCanvasElement, options: ScreenOptions):
   const height = Math.max(1, Math.floor(cssHeight * pixelRatio));
   const byWidth = width / targetColumns;
   const byHeight = height / (targetColumns * display.minRowsPerColumn * display.cellAspect);
-  const cellWidth = Math.max(display.minCellWidth, Math.floor(Math.min(byWidth, byHeight)));
-  const cellHeight = Math.round(cellWidth * display.cellAspect);
+  const { width: cellWidth, height: cellHeight } = getCellSize(font, Math.min(byWidth, byHeight));
   const columns = Math.max(1, Math.floor(width / cellWidth));
   const rows = Math.max(1, Math.floor(height / cellHeight));
 
@@ -95,9 +120,12 @@ export function createScreen(canvas: HTMLCanvasElement, options: ScreenOptions):
   canvas.height = rows * cellHeight;
   canvas.style.width = `${canvas.width / pixelRatio}px`;
   canvas.style.height = `${canvas.height / pixelRatio}px`;
+  // Centré sur un pixel entier : un décalage d'un demi-pixel rendrait toute l'image floue.
+  canvas.style.marginLeft = `${Math.max(0, Math.floor((width - canvas.width) / 2)) / pixelRatio}px`;
+  canvas.style.marginTop = `${Math.max(0, Math.floor((height - canvas.height) / 2)) / pixelRatio}px`;
 
   const context = getContext(canvas, { alpha: isTransparent });
-  const atlas = createGlyphAtlas(cellWidth, cellHeight, isTransparent);
+  const atlas = createGlyphAtlas(font, cellWidth, cellHeight, isTransparent);
   const buffer = createCellBuffer(columns, rows);
   const image = context.createImageData(canvas.width, canvas.height);
   const pixels = new Uint32Array(image.data.buffer);

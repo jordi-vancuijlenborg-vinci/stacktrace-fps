@@ -9,6 +9,25 @@ const precisionColumns: Readonly<Record<Precision, number>> = {
 };
 const defaultPrecision: Precision = 'high';
 
+export interface CellFont {
+  readonly family: string;
+  readonly weight: number;
+  /**
+   * Pour une police dessinée pixel par pixel : taille d'une cellule, position de la ligne de base
+   * et corps, en pixels de la police. Elle reste nette car elle n'est agrandie que d'un nombre entier.
+   */
+  readonly pixelGrid?: { width: number; height: number; baseline: number; size: number };
+}
+
+const systemFonts = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace';
+/** Le décor garde la police du système, dont les symboles forment un dégradé régulier. */
+const worldFont: CellFont = { family: systemFonts, weight: 600 };
+const interfaceFont: CellFont = {
+  family: `Monocraft, ${systemFonts}`,
+  weight: 400,
+  pixelGrid: { width: 6, height: 12, baseline: 10, size: 9 },
+};
+
 /** Réglages d'affichage. Ils ne changent rien à la simulation. */
 export const display = {
   precisionColumns,
@@ -38,7 +57,8 @@ export const display = {
   maxPixels: 4_000_000,
   /** Hauteur d'une cellule par rapport à sa largeur. */
   cellAspect: 1.7,
-  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace',
+  worldFont,
+  interfaceFont,
   shadeLevels: 16,
   /** Part de vert et de bleu gardée dans les rouges. */
   redFade: 0.17,
