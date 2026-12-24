@@ -20,7 +20,7 @@ Puis ouvre <http://localhost:5173>.
 | Se déplacer | ZQSD, WASD ou flèches haut et bas |
 | Regarder | souris ou flèches gauche et droite |
 | Tirer | clic ou Espace |
-| Changer d'arme | 1, 2 ou molette |
+| Changer d'arme | 1, 2, 3 ou molette |
 | Courir | Maj |
 | Pause | Échap |
 | Précision de l'image | P |
@@ -39,6 +39,7 @@ Puis ouvre <http://localhost:5173>.
 
 - **`console.log`** : dégâts faibles, munitions infinies, hélas.
 - **`try/catch`** : un fusil. Dévastateur de près, décoratif de loin.
+- **`git revert`** : annule tous les bugs de la pièce. Il n'y en a qu'un, et il ne sert qu'une fois.
 - **Croix vertes** : du café, qui rend de la vie. Quelques-unes sont posées dans le niveau, d'autres tombent des bugs corrigés.
 - **Documentation** : une armure, presque toujours périmée. On ne le sait qu'après l'avoir ouverte.
 - **Clés SSH** : une par porte. Sans elle : `Permission denied (publickey)`.
@@ -46,7 +47,14 @@ Puis ouvre <http://localhost:5173>.
 
 ## État du projet
 
-Le niveau 1, « Les microservices dont personne n'avait besoin », se joue du début à la fin. Suivront le monolithe Java 8, puis la cave de 1998 et son boss, un fichier Excel utilisé en production.
+Deux niveaux se jouent du début à la fin, et l'équipement passe de l'un à l'autre :
+
+1. Les microservices dont personne n'avait besoin
+2. Le monolithe Java 8
+
+Suivra la cave de 1998 et son boss, un fichier Excel utilisé en production.
+
+Pendant le développement, `http://localhost:5173/?niveau=2` commence directement au niveau 2.
 
 ## Technique
 
