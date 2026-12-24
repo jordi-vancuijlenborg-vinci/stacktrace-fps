@@ -66,3 +66,20 @@ test('la mort affiche le crash, puis Entrée relance la partie', async ({ page }
   expect(await page.evaluate(() => window.stacktrace!.phase)).toBe('playing');
   expect(await page.evaluate(() => window.stacktrace!.state.player.health)).toBe(100);
 });
+
+test('un soin ramassé remonte la vie affichée', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.press('Enter');
+  await page.evaluate(() => {
+    const { state } = window.stacktrace!;
+    state.enemies = [];
+    state.player.health = 50;
+    state.pickups = [{ id: 1, kind: 'health', position: { x: state.player.position.x + 1.5, y: state.player.position.y } }];
+  });
+  await page.keyboard.down('KeyW');
+  await expect.poll(() => page.evaluate(() => window.stacktrace!.state.player.health)).toBe(75);
+  await page.keyboard.up('KeyW');
+  const frame = await page.evaluate(() => window.stacktrace!.readFrame());
+  expect(frame).toContain('75 %');
+  expect(frame).toContain('[café]');
+});
