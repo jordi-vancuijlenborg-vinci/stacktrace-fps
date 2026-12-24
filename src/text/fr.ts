@@ -75,6 +75,11 @@ export const text = {
       {
         subtitle: 'Merge request approuvée en 4 secondes. Personne ne l’a lue.',
         next: 'Niveau suivant : le monolithe Java 8. En développement depuis 2009.',
+        prompt: 'Clique ou appuie sur Entrée pour descendre d’un étage',
+      },
+      {
+        subtitle: 'Le build passe. Personne ne sait pourquoi, alors personne n’y touche.',
+        next: 'Niveau suivant : la cave de 1998. Le devis est encore en cours de signature.',
         prompt: 'Clique ou appuie sur Entrée pour tout recommencer proprement',
       },
     ],

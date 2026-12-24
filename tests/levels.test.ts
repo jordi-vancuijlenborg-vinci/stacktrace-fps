@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createTextureMap } from '../src/render/textures';
 import { isSolid, parseLevel, wallKinds } from '../src/world/grid';
-import { microservices } from '../src/world/levels/microservices';
-
-const levels = [microservices];
+import { levels } from '../src/world/levels';
 
 describe.each(levels)('niveau « $name »', (source) => {
   const { grid, pickups, spawns, start } = parseLevel(source);

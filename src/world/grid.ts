@@ -3,7 +3,7 @@ import type { EnemyKind } from '../game/enemies/types';
 import type { PickupKind } from '../game/pickups';
 
 /** Matière d'un mur. L'indice 0 est réservé au vide. */
-export const wallKinds = ['empty', 'brick', 'server', 'panel', 'sign', 'door', 'trap', 'exit'] as const;
+export const wallKinds = ['empty', 'brick', 'server', 'panel', 'sign', 'door', 'trap', 'exit', 'concrete', 'shelf'] as const;
 export type WallKind = (typeof wallKinds)[number];
 
 export interface Grid {
@@ -11,7 +11,7 @@ export interface Grid {
   readonly height: number;
   /** Indice dans `wallKinds` pour chaque case, ligne par ligne. */
   readonly cells: Uint8Array;
-  /** Texte des panneaux, par indice de case. */
+  /** Texte des panneaux et de la sortie, par indice de case. */
   readonly signs: ReadonlyMap<number, readonly string[]>;
   /** Nom de la clé demandée par chaque porte, par indice de case. */
   readonly locks: ReadonlyMap<number, string>;
@@ -20,7 +20,7 @@ export interface Grid {
 export interface LevelSource {
   readonly name: string;
   /**
-   * Carte en texte : `#` brique, `=` serveurs, `|` cloison, `.` sol,
+   * Carte en texte : `#` brique, `&` béton, `=` serveurs, `|` cloison, `$` classeurs, `.` sol,
    * `>` `<` `^` `v` départ du joueur et direction, lettre majuscule : panneau,
    * `n` NullPointerException, `s` StackOverflowError, `m` MemoryLeak,
    * `c` ConcurrentModificationException et `d` sa seconde position, dans l'ordre de lecture,
@@ -30,6 +30,8 @@ export interface LevelSource {
    */
   readonly rows: readonly string[];
   readonly signs: Readonly<Record<string, readonly string[]>>;
+  /** Texte du mur de sortie. */
+  readonly exit?: readonly string[];
   /** Portes : symbole de la porte, symbole de sa clé, et nom affiché en capitales. */
   readonly locks?: readonly { readonly door: string; readonly key: string; readonly name: string }[];
 }
@@ -62,6 +64,8 @@ const wallSymbols: Readonly<Record<string, WallKind>> = {
   '|': 'panel',
   '%': 'trap',
   '@': 'exit',
+  '&': 'concrete',
+  $: 'shelf',
 };
 const enemySymbols: Readonly<Record<string, EnemyKind>> = {
   n: 'nullPointer',
@@ -113,6 +117,7 @@ export function parseLevel(source: LevelSource): Level {
       const position = { x: x + 0.5, y: y + 0.5 };
       if (wall !== undefined) {
         cells[index] = wallKinds.indexOf(wall);
+        if (wall === 'exit' && source.exit !== undefined) signs.set(index, source.exit);
       } else if (sign !== undefined) {
         cells[index] = wallKinds.indexOf('sign');
         signs.set(index, sign);

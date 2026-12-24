@@ -56,6 +56,32 @@ const panel = createTexture(24, 24, 0, (x, y) => {
   return y % 12 === 11 ? 0.38 : 0.58;
 });
 
+/** Dalles de béton brut, avec les trous laissés par le coffrage. */
+const concrete = createTexture(48, 32, 0, (x, y) => {
+  const slab = Math.floor(x / 24) + Math.floor(y / 16) * 2;
+  const slabX = x % 24;
+  const slabY = y % 16;
+  if (slabX === 0 || slabY === 15) return 0.12;
+  if ([4, 5, 18, 19].includes(slabX) && [3, 11].includes(slabY)) return 0.06;
+  const tone = 0.52 + hashNoise(slab, 3) * 0.3;
+  // L'eau a coulé des joints, il y a longtemps.
+  const isStreak = hashNoise(Math.floor(x / 2), slab, 5) > 0.8 && slabY < 4 + hashNoise(x >> 1, slab) * 9;
+  return isStreak ? tone * 0.62 : tone;
+});
+
+/** Rayonnages de classeurs : trois étages de dos plus ou moins alignés. */
+const shelf = createTexture(36, 33, 0, (x, y) => {
+  const level = Math.floor(y / 11);
+  const rise = y % 11;
+  if (rise === 10) return 0.95;
+  const binder = Math.floor(x / 4);
+  const variety = hashNoise(binder, level, 11);
+  // Il manque un classeur de temps en temps. Personne ne l'a signalé.
+  if (variety < 0.08 || x % 4 === 3 || rise < 1 + Math.floor(variety * 3)) return 0.05;
+  if (rise >= 4 && rise <= 6 && x % 4 === 1) return 1;
+  return 0.3 + hashNoise(binder, level, 23) * 0.4;
+});
+
 const maxSignWidth = 40;
 
 /**
@@ -94,8 +120,8 @@ const createTrapTexture = (): Texture => ({
   ...createSignTexture(text.walls.trap, (x, y) => ((x + y) % 8 < 4 ? 0.5 : 0.08)),
   tint: tints.red,
 });
-const createExitTexture = (): Texture => ({
-  ...createSignTexture(text.walls.exit, (x, y) => ((x + y) % 2 === 0 ? 0.35 : 0)),
+const createExitTexture = (lines: readonly string[]): Texture => ({
+  ...createSignTexture(lines, (x, y) => ((x + y) % 2 === 0 ? 0.35 : 0)),
   glow: 0.85,
 });
 
@@ -104,12 +130,13 @@ const plainTextures: Readonly<Record<Exclude<WallKind, 'sign' | 'door' | 'trap' 
   brick,
   server,
   panel,
+  concrete,
+  shelf,
 };
 
 /** Associe une texture à chaque case de la carte, une fois pour toutes. */
 export function createTextureMap(grid: Grid): Texture[] {
   const trap = createTrapTexture();
-  const exit = createExitTexture();
   return Array.from(grid.cells, (_, index) => {
     const kind = wallKindAt(grid, index % grid.width, Math.floor(index / grid.width));
     switch (kind) {
@@ -120,7 +147,7 @@ export function createTextureMap(grid: Grid): Texture[] {
       case 'trap':
         return trap;
       case 'exit':
-        return exit;
+        return createExitTexture(grid.signs.get(index) ?? text.walls.exit);
       default:
         return plainTextures[kind];
     }
