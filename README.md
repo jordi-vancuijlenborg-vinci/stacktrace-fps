@@ -40,6 +40,7 @@ Puis ouvre <http://localhost:5173>.
 - **`console.log`** : dégâts faibles, munitions infinies, hélas.
 - **`try/catch`** : un fusil. Dévastateur de près, décoratif de loin.
 - **`git revert`** : annule tous les bugs de la pièce. Il n'y en a qu'un, et il ne sert qu'une fois.
+- **Étoile dorée** : quelqu'un a mis une étoile à ton dépôt. Pendant 20 secondes, ton ego te rend invincible, et ton arme tire toute seule.
 - **Croix vertes** : du café, qui rend de la vie. Quelques-unes sont posées dans le niveau, d'autres tombent des bugs corrigés.
 - **Documentation** : une armure, presque toujours périmée. On ne le sait qu'après l'avoir ouverte.
 - **Clés SSH** : une par porte. Sans elle : `Permission denied (publickey)`.
