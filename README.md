@@ -4,7 +4,7 @@ Un FPS absurde, rendu entièrement en caractères ASCII, dans le navigateur.
 
 Tu es le stagiaire. On t'a confié le ticket n° 4217 : « un petit bug ». Priorité basse, échéance hier. Le bug se trouve au fond d'un monolithe legacy, et il n'est pas seul.
 
-![Quatre bugs rouges face au joueur, armé de console.log](docs/screenshot.png)
+![Un StackOverflowError rouge et une croix de soin verte face au joueur, armé de console.log](docs/screenshot.png)
 
 ## Jouer
 
