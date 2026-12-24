@@ -23,12 +23,14 @@ export const firstDayLoadout: Loadout = {
 };
 
 export function packLoadout({ ammo, player, reverts, weapon, weapons }: GameState): Loadout {
+  // La sortie peut être franchie pendant la vague du dernier `git revert` : l'arme est déjà vide.
+  const kept = weapons.filter((kind) => kind !== 'gitRevert' || reverts > 0);
   return {
     // Un niveau fini de justesse ne doit pas rendre le suivant injouable.
     health: Math.max(player.health, balance.player.minStartHealth),
     armor: player.armor,
-    weapons: [...weapons],
-    weapon,
+    weapons: kept,
+    weapon: kept.includes(weapon) ? weapon : 'consoleLog',
     ammo,
     reverts,
   };

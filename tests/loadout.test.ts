@@ -25,6 +25,15 @@ describe('équipement conservé', () => {
     expect(packLoadout(state).health).toBe(minStartHealth);
   });
 
+  it('n’emporte pas un git revert déjà utilisé, même si la vague avance encore', () => {
+    const state = createGame(createTestLevel('#####', '#>.m#', '#####'));
+    state.weapons.push('gitRevert');
+    Object.assign(state, { weapon: 'gitRevert', reverts: 1 });
+    advanceGame(state, { fire: true }, 0.05);
+    expect(state.revert).not.toBeNull();
+    expect(packLoadout(state)).toMatchObject({ weapon: 'consoleLog', weapons: ['consoleLog'], reverts: 0 });
+  });
+
   it('n’est pas modifié par la partie : recommencer rend le même équipement', () => {
     const state = createGame(createTestLevel('#####', '#>w.#', '#####'));
     const loadout = packLoadout(state);
