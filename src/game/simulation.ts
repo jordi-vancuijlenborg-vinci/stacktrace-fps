@@ -3,20 +3,27 @@ import { createFlowField, type FlowField } from '../world/flowField';
 import type { Level } from '../world/grid';
 import { stepEnemies } from './enemies';
 import { createEnemy } from './enemies/enemy';
-import type { Enemy, EnemyKind } from './enemies/types';
-import type { GameEvent } from './events';
+import type { Enemy } from './enemies/types';
+import type { GameEvent, Killer } from './events';
 import { stepPickups, type Pickup } from './pickups';
 import { createPlayer, stepPlayer, type Player } from './player';
-import { stepWeapon } from './weapons';
+import { stepWalls, type DoorOpening } from './walls';
+import { stepWeapon, type WeaponKind } from './weapons';
 
 export interface GameStats {
+  /** Tirs, toutes armes confondues. */
   shots: number;
+  tryCatches: number;
   hits: number;
   kills: number;
   damageTaken: number;
+  docs: number;
+  outdatedDocs: number;
+  trapsTouched: number;
 }
 
 export interface GameState {
+  /** Niveau de cette partie : sa grille change quand une porte s'ouvre. */
   readonly level: Level;
   readonly player: Player;
   readonly flow: FlowField;
@@ -27,39 +34,73 @@ export interface GameState {
   nextPickupId: number;
   /** Avancement vers le prochain soin lâché par un bug, de 0 à 1. */
   dropProgress: number;
+  /** Armes possédées, et arme en main. */
+  weapons: WeaponKind[];
+  weapon: WeaponKind;
   weaponCooldown: number;
+  /** Munitions du `try/catch`. */
+  ammo: number;
+  /** Noms des portes que le joueur peut ouvrir. */
+  keys: string[];
+  openings: DoorOpening[];
+  trapCooldown: number;
+  denialCooldown: number;
   /** Responsable de la mort du joueur, null tant qu'il est en vie. */
-  killer: EnemyKind | null;
+  killer: Killer | null;
+  /** Vrai une fois la sortie atteinte. */
+  isFinished: boolean;
   /** Temps de jeu écoulé, en secondes. */
   time: number;
   /** Événements pas encore lus par le rendu et le son. */
   events: GameEvent[];
 }
 
-export function createGame(level: Level): GameState {
+export function createGame(source: Level): GameState {
+  // Chaque partie a sa propre grille : recommencer referme les portes.
+  const grid = { ...source.grid, cells: source.grid.cells.slice() };
+  const level = { ...source, grid };
   return {
     level,
     player: createPlayer(level.start),
-    flow: createFlowField(level.grid),
-    stats: { shots: 0, hits: 0, kills: 0, damageTaken: 0 },
+    flow: createFlowField(grid),
+    stats: {
+      shots: 0,
+      tryCatches: 0,
+      hits: 0,
+      kills: 0,
+      damageTaken: 0,
+      docs: 0,
+      outdatedDocs: 0,
+      trapsTouched: 0,
+    },
     enemies: level.spawns.map(({ kind, position, twin }, id) => createEnemy(id, kind, position, twin)),
     nextEnemyId: level.spawns.length,
     pickups: level.pickups.map((pickup, id) => ({ ...pickup, id })),
     nextPickupId: level.pickups.length,
     dropProgress: 0,
+    weapons: ['consoleLog'],
+    weapon: 'consoleLog',
     weaponCooldown: 0,
+    ammo: 0,
+    keys: [],
+    openings: [],
+    trapCooldown: 0,
+    denialCooldown: 0,
     killer: null,
+    isFinished: false,
     time: 0,
     events: [],
   };
 }
 
 export function stepGame(state: GameState, controls: Controls, seconds: number): void {
-  if (state.killer !== null) return;
+  if (state.killer !== null || state.isFinished) return;
   state.time += seconds;
   stepPlayer(state.player, controls, state.level.grid, seconds);
   state.flow.retarget(state.player.position);
-  stepWeapon(state, controls.fire, seconds);
+  stepWalls(state, seconds);
+  if (state.killer !== null || state.isFinished) return;
+  stepWeapon(state, controls, seconds);
   stepEnemies(state, seconds);
   if (state.killer === null) stepPickups(state);
 }

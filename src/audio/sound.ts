@@ -1,5 +1,6 @@
 import type { Vector } from '../core/math';
 import type { GameEvent } from '../game/events';
+import type { PickupKind } from '../game/pickups';
 
 export interface Sound {
   /** À appeler lors d'une action du joueur : les navigateurs refusent le son avant. */
@@ -27,9 +28,20 @@ interface Noise {
   to: number;
   seconds: number;
   volume: number;
+  delay?: number;
 }
 
 const loudest = 0.5;
+
+/** Notes jouées au ramassage. La documentation périmée descend, forcément. */
+const pickupTunes: Readonly<Record<PickupKind, readonly number[]>> = {
+  health: [523, 659, 784, 1047],
+  outdatedDoc: [440, 330],
+  freshDoc: [523, 784, 1047, 1319, 1568],
+  tryCatch: [262, 330, 392, 523, 392, 523],
+  ammo: [392, 523],
+  key: [988, 1319, 1976],
+};
 
 /** L'oreille perçoit le volume de façon non linéaire : le carré rend le curseur régulier. */
 function gainFor(volume: number): number {
@@ -76,7 +88,7 @@ export function createSound(initialVolume: number): Sound {
 
   const playNoise = (output: AudioNode, noise: Noise): void => {
     if (context === null) return;
-    const start = context.currentTime;
+    const start = context.currentTime + (noise.delay ?? 0);
     const end = start + noise.seconds;
     const source = context.createBufferSource();
     const filter = context.createBiquadFilter();
@@ -127,6 +139,14 @@ export function createSound(initialVolume: number): Sound {
       if (output === null) return;
       switch (event.type) {
         case 'shotFired':
+          if (event.weapon === 'tryCatch') {
+            playNoise(output, { filter: 'lowpass', from: 7000, to: 120, seconds: 0.42, volume: 1.1 });
+            playTone(output, { type: 'square', from: 190, to: 32, seconds: 0.28, volume: 0.7 });
+            // Le réarmement, en deux temps.
+            playNoise(output, { filter: 'bandpass', from: 1900, to: 1300, seconds: 0.06, volume: 0.6, delay: 0.42 });
+            playNoise(output, { filter: 'bandpass', from: 2600, to: 1900, seconds: 0.07, volume: 0.7, delay: 0.56 });
+            break;
+          }
           playNoise(output, { filter: 'lowpass', from: 5200, to: 260, seconds: 0.17, volume: 0.85 });
           playTone(output, { type: 'square', from: 420, to: 65, seconds: 0.12, volume: 0.42 });
           break;
@@ -160,8 +180,31 @@ export function createSound(initialVolume: number): Sound {
           playNoise(master, { filter: 'lowpass', from: 900, to: 120, seconds: 0.16, volume: 0.7 });
           break;
         case 'pickupTaken':
-          [523, 659, 784, 1047].forEach((from, index) => {
+          pickupTunes[event.kind].forEach((from, index) => {
             playTone(master ?? output, { type: 'triangle', from, to: from * 1.01, seconds: 0.16, volume: 0.55, delay: index * 0.055 });
+          });
+          break;
+        case 'weaponChanged':
+        case 'ammoEmpty':
+          playNoise(output, { filter: 'bandpass', from: 2300, to: 1500, seconds: 0.06, volume: 0.5 });
+          break;
+        case 'doorOpened':
+          playNoise(output, { filter: 'lowpass', from: 420, to: 1500, seconds: 0.5, volume: 0.9 });
+          playTone(output, { type: 'sawtooth', from: 55, to: 120, seconds: 0.5, volume: 0.4 });
+          break;
+        case 'doorDenied':
+          for (const delay of [0, 0.14]) {
+            playTone(output, { type: 'square', from: 140, to: 132, seconds: 0.1, volume: 0.45, delay });
+          }
+          break;
+        case 'trapTouched':
+          for (const delay of [0, 0.22, 0.44]) {
+            playTone(master, { type: 'square', from: 880, to: 620, seconds: 0.18, volume: 0.35, delay });
+          }
+          break;
+        case 'levelFinished':
+          [392, 523, 659, 784, 1047].forEach((from, index) => {
+            playTone(output, { type: 'square', from, to: from, seconds: index === 4 ? 0.6 : 0.12, volume: 0.35, delay: index * 0.11 });
           });
           break;
         case 'pickupDropped':

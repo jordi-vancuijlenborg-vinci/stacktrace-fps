@@ -18,6 +18,7 @@ import {
 import {
   drawCrosshair,
   drawDeathOverlay,
+  drawFinishOverlay,
   drawHud,
   drawNotice,
   drawPauseOverlay,
@@ -33,7 +34,7 @@ import { createSoundControl } from './ui/soundControl';
 import { parseLevel } from './world/grid';
 import { microservices } from './world/levels/microservices';
 
-export type Phase = 'start' | 'playing' | 'paused' | 'dead';
+export type Phase = 'start' | 'playing' | 'paused' | 'dead' | 'finished';
 
 export interface Game {
   readonly state: GameState;
@@ -72,7 +73,7 @@ export function mountGame(container: HTMLElement): Game {
       font: display.worldFont,
       isTransparent: false,
     });
-    worldRenderer = createWorldRenderer(level, worldScreen.buffer.columns);
+    worldRenderer = createWorldRenderer(level.grid, worldScreen.buffer.columns);
   };
   const resizeInterface = (): void => {
     interfaceScreen = createScreen(interfaceCanvas, {
@@ -134,9 +135,10 @@ export function mountGame(container: HTMLElement): Game {
 
   const input = createInput(worldCanvas, {
     onStart() {
-      // Évite de relancer par accident quand on meurt en plein tir.
-      if (phase === 'dead' && performance.now() - phaseStartedAt < display.deathDelayMs) return;
-      if (phase === 'dead') restart();
+      const isOver = phase === 'dead' || phase === 'finished';
+      // Évite de relancer par accident quand la partie se termine en plein tir.
+      if (isOver && performance.now() - phaseStartedAt < display.deathDelayMs) return;
+      if (isOver) restart();
       else if (phase !== 'playing') setPhase('playing');
       sound.unlock();
       input.requestPointerLock();
@@ -176,8 +178,9 @@ export function mountGame(container: HTMLElement): Game {
       handleEvent(effects, event, state.player.position);
       sound.play(event, state.player);
     }
-    if (phase === 'playing' || phase === 'dead') stepEffects(effects, Math.min(seconds, 0.1));
+    if (phase !== 'start' && phase !== 'paused') stepEffects(effects, Math.min(seconds, 0.1));
     if (phase === 'playing' && state.killer !== null) setPhase('dead');
+    if (phase === 'playing' && state.isFinished) setPhase('finished');
   };
 
   const renderFrame = (now: number): void => {
@@ -212,6 +215,7 @@ export function mountGame(container: HTMLElement): Game {
       if (phase === 'start') drawStartOverlay(interfaceBuffer, settings.precision, now / 1000);
       if (phase === 'paused') drawPauseOverlay(interfaceBuffer, settings.precision, now / 1000);
       if (phase === 'dead') drawDeathOverlay(interfaceBuffer, state, now / 1000);
+      if (phase === 'finished') drawFinishOverlay(interfaceBuffer, state, now / 1000);
     }
     if (phase === 'playing' && now < notice.until) drawNotice(interfaceBuffer, notice.content);
     if (areStatsVisible) drawStats(interfaceBuffer, 1000 / smoothedInterval, frameMs, drawnCells);

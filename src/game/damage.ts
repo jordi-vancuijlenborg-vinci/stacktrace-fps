@@ -1,7 +1,9 @@
+import { balance } from '../config/balance';
 import type { Vector } from '../core/math';
 import { enemyBehaviors } from './enemies/behaviors';
 import { enemySize, wakeEnemy } from './enemies/enemy';
 import type { Enemy } from './enemies/types';
+import type { Killer } from './events';
 import { countTowardDrop } from './pickups';
 import type { GameState } from './simulation';
 
@@ -27,12 +29,20 @@ export function damageEnemy(state: GameState, enemy: Enemy, amount: number, push
   }
 }
 
-export function damagePlayer(state: GameState, amount: number, source: Enemy): void {
+/** Blesse le joueur. L'armure prend sa part, dans la limite de ce qu'il en reste. */
+export function damagePlayer(
+  state: GameState,
+  amount: number,
+  source: { readonly kind: Killer; readonly position: Vector },
+): void {
   const { player } = state;
   if (player.health <= 0) return;
-  player.health = Math.max(0, player.health - amount);
-  state.stats.damageTaken += amount;
-  state.events.push({ type: 'playerHurt', damage: amount, from: { ...source.position } });
+  const absorbed = Math.min(player.armor, Math.round(amount * balance.player.armorAbsorption));
+  const damage = amount - absorbed;
+  player.armor -= absorbed;
+  player.health = Math.max(0, player.health - damage);
+  state.stats.damageTaken += damage;
+  state.events.push({ type: 'playerHurt', damage, from: { ...source.position } });
   if (player.health === 0) {
     state.killer = source.kind;
     state.events.push({ type: 'playerDied', killer: source.kind });

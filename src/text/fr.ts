@@ -1,3 +1,16 @@
+import type { RunSummary } from '../game/report';
+
+function formatDuration(seconds: number): string {
+  const rest = `${seconds % 60} s`;
+  return seconds < 60 ? rest : `${Math.floor(seconds / 60)} min ${rest}`;
+}
+
+function countDocs({ docs, outdatedDocs }: RunSummary): string {
+  if (docs === 0) return 'aucune lue, comme tout le monde';
+  if (outdatedDocs === 0) return `${docs} lue${docs > 1 ? 's' : ''}, à jour. Suspect.`;
+  return `${docs} lue${docs > 1 ? 's' : ''}, dont ${outdatedDocs} périmée${outdatedDocs > 1 ? 's' : ''}`;
+}
+
 /** Tous les textes affichés par le jeu. */
 export const text = {
   title: 'STACKTRACE',
@@ -10,7 +23,7 @@ export const text = {
     controls: [
       'Se déplacer   ZQSD, WASD ou flèches haut et bas',
       'Regarder      souris ou flèches gauche et droite',
-      'Tirer         clic ou Espace',
+      'Tirer         clic ou Espace, armes : 1, 2 ou molette',
       'Courir        Maj',
       'Pause         Échap',
       'Réglages      P : précision, M : son, R : recommencer',
@@ -24,20 +37,55 @@ export const text = {
   death: {
     title: 'CRASH',
     prompt: 'Clique ou appuie sur Entrée pour relancer le processus',
-    trace: (killer: string) => [
+    /** Fausse stack trace : chaque appel raconte un moment de la partie. */
+    trace: (summary: RunSummary, killer: string): string[] => [
       `Exception in thread "stagiaire" ${killer}`,
-      '    at Stagiaire.corrigerUnPetitBug(Ticket4217.java:1)',
-      '    at Microservice.appelerUnMicroservice(Microservice.java:404)',
-      '    at Equipe.direQueCaMarchaitHier(Standup.java:9)',
+      `    at Stagiaire.survivre(${formatDuration(summary.seconds)})`,
+      `    at Bugs.corriger(${summary.kills} sur ${summary.kills + summary.openBugs})`,
+      ...(summary.consoleLogs > 0
+        ? [`    at ConsoleLog.oublierEnProduction(${summary.consoleLogs} fois, ${summary.accuracy} % utiles)`]
+        : []),
+      ...(summary.tryCatches > 0
+        ? [`    at TryCatch.avalerSansRegarder(${summary.tryCatches} exception${summary.tryCatches > 1 ? 's' : ''})`]
+        : []),
+      `    at Documentation.lire(${countDocs(summary)})`,
+      ...(summary.trapsTouched > 0
+        ? [`    at MurNePasToucher.toucherQuandMeme(${summary.trapsTouched} fois)`]
+        : []),
+      'Caused by: UnPetitBugException: « ça devrait prendre cinq minutes »',
     ],
-    stats: (kills: number, shots: number, accuracy: number) =>
-      `Bugs corrigés : ${kills}   console.log laissés dans le code : ${shots}   utiles : ${accuracy} %`,
   },
-  cleared: ['Aucun bug connu. Ne dis surtout pas ça à voix haute.', 'R pour tous les réintroduire'],
+  finish: {
+    title: 'LGTM',
+    subtitle: 'Merge request approuvée en 4 secondes. Personne ne l’a lue.',
+    prompt: 'Clique ou appuie sur Entrée pour tout recommencer proprement',
+    next: 'Niveau suivant : le monolithe Java 8. En développement depuis 2009.',
+    report: (summary: RunSummary): string[] => [
+      `Durée           ${formatDuration(summary.seconds)}, pour une estimation de 5 minutes`,
+      `Bugs corrigés   ${summary.kills}`,
+      `Bugs laissés    ${
+        summary.openBugs === 0 ? 'aucun, personne ne te croira' : `${summary.openBugs}, renommés « fonctionnalités »`
+      }`,
+      `Précision       ${summary.accuracy} %`,
+      `Documentation   ${countDocs(summary)}`,
+      `Murs touchés    ${summary.trapsTouched === 0 ? 'aucun, tu sais lire' : `${summary.trapsTouched}. C’était écrit dessus.`}`,
+    ],
+  },
+  cleared: ['Aucun bug connu. Ne dis surtout pas ça à voix haute.', 'La sortie n’a pas été testée, mais elle existe.'],
+  walls: {
+    door: ['SSH'],
+    trap: ['// NE PAS', 'TOUCHER'],
+    exit: ['SORTIE', '> LEGACY'],
+  },
   hud: {
     health: 'VIE',
-    weapon: 'console.log()',
-    ammo: 'munitions : infinies, hélas',
+    armor: 'DOC',
+    keys: (names: readonly string[]) => `CLÉS SSH : ${names.join(', ').toLowerCase()}`,
+    weapons: { consoleLog: 'console.log()', tryCatch: 'try { } catch { }' },
+    ammo: {
+      consoleLog: () => 'munitions : infinies, hélas',
+      tryCatch: (count: number) => `blocs try : ${count}`,
+    },
     bugs: (count: number) => `BUGS OUVERTS : ${count}`,
   },
   enemies: {
@@ -46,27 +94,52 @@ export const text = {
     memoryLeak: 'MemoryLeak',
     concurrentModification: 'ConcurrentModificationException',
   },
+  trapError: 'IllegalAccessError: // ne pas toucher',
   log: {
     thrown: (name: string) => `[levée]   ${name}`,
     fixed: (name: string) => `[corrigé] ${name}`,
-    healed: (amount: number) => `[café]    avalé d'un trait, +${amount} % de vie`,
+    /** Un message par objet ramassé : quantité gagnée, puis porte ouverte par la clé. */
+    taken: {
+      health: (amount: number, _lock: string) => `[café]    avalé d'un trait, +${amount} % de vie`,
+      outdatedDoc: (amount: number, _lock: string) => `[doc]     périmée depuis 2014, +${amount} % d'armure`,
+      freshDoc: (amount: number, _lock: string) => `[doc]     à jour ! Encadre-la. +${amount} % d'armure`,
+      tryCatch: (amount: number, _lock: string) => `[git]     try/catch récupéré, avec ${amount} blocs try`,
+      ammo: (amount: number, _lock: string) => `[git]     +${amount} blocs try`,
+      key: (_amount: number, lock: string) => `[ssh]     clé « ${lock.toLowerCase()} » trouvée dans un dépôt public`,
+    },
+    ammoEmpty: '[catch]   plus aucun bloc try. Retour au console.log.',
+    doorOpened: (lock: string) => `[ssh]     connecté à ${lock.toLowerCase()}`,
+    doorDenied: (lock: string) => `[ssh]     ${lock.toLowerCase()} : Permission denied (publickey)`,
+    trapTouched: "[prod]    C'était écrit dessus.",
     split: '[récursion] StackOverflowError appelle StackOverflowError',
   },
-  /** Ce qu'affiche `console.log` là où il touche. */
-  consoleOutputs: [
-    'ici',
-    'ici 2',
-    'ICI !!!',
-    'undefined',
-    'NaN',
-    'null',
-    '[object Object]',
-    'test',
-    'coucou',
-    'ça passe ici',
-    'pourquoi',
-    'à supprimer',
-  ],
+  /** Ce qui s'affiche là où un tir touche. */
+  impacts: {
+    consoleLog: [
+      'ici',
+      'ici 2',
+      'ICI !!!',
+      'undefined',
+      'NaN',
+      'null',
+      '[object Object]',
+      'test',
+      'coucou',
+      'ça passe ici',
+      'pourquoi',
+      'à supprimer',
+    ],
+    tryCatch: [
+      'catch (e) {}',
+      '// TODO',
+      'ignorée',
+      'avalée',
+      'e.printStackTrace()',
+      'finally',
+      'ça ira',
+      '// jamais atteint',
+    ],
+  },
   sound: {
     mute: 'Couper le son',
     unmute: 'Remettre le son',

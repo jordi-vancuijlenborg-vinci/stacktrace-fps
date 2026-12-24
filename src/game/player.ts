@@ -6,6 +6,7 @@ import type { Grid, Level } from '../world/grid';
 
 export interface Player {
   health: number;
+  armor: number;
   position: Vector;
   velocity: Vector;
   /** Direction du regard. 0 : est, π/2 : sud. */
@@ -21,6 +22,7 @@ export function createPlayer(start: Level['start']): Player {
   const position = { ...start.position };
   return {
     health: balance.player.health,
+    armor: 0,
     position,
     velocity: { x: 0, y: 0 },
     angle: start.angle,

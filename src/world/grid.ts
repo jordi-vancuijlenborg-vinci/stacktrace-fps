@@ -3,7 +3,7 @@ import type { EnemyKind } from '../game/enemies/types';
 import type { PickupKind } from '../game/pickups';
 
 /** Matière d'un mur. L'indice 0 est réservé au vide. */
-export const wallKinds = ['empty', 'brick', 'server', 'panel', 'sign'] as const;
+export const wallKinds = ['empty', 'brick', 'server', 'panel', 'sign', 'door', 'trap', 'exit'] as const;
 export type WallKind = (typeof wallKinds)[number];
 
 export interface Grid {
@@ -13,6 +13,8 @@ export interface Grid {
   readonly cells: Uint8Array;
   /** Texte des panneaux, par indice de case. */
   readonly signs: ReadonlyMap<number, readonly string[]>;
+  /** Nom de la clé demandée par chaque porte, par indice de case. */
+  readonly locks: ReadonlyMap<number, string>;
 }
 
 export interface LevelSource {
@@ -22,10 +24,13 @@ export interface LevelSource {
    * `>` `<` `^` `v` départ du joueur et direction, lettre majuscule : panneau,
    * `n` NullPointerException, `s` StackOverflowError, `m` MemoryLeak,
    * `c` ConcurrentModificationException et `d` sa seconde position, dans l'ordre de lecture,
-   * `+` soin.
+   * `+` soin, `p` documentation périmée, `j` documentation à jour, `w` fusil, `*` munitions,
+   * `%` mur piégé, `@` sortie.
    */
   readonly rows: readonly string[];
   readonly signs: Readonly<Record<string, readonly string[]>>;
+  /** Portes : symbole de la porte, symbole de sa clé, et nom affiché en capitales. */
+  readonly locks?: readonly { readonly door: string; readonly key: string; readonly name: string }[];
 }
 
 export interface Level {
@@ -33,7 +38,14 @@ export interface Level {
   readonly grid: Grid;
   readonly start: { readonly position: Vector; readonly angle: number };
   readonly spawns: readonly EnemySpawn[];
-  readonly pickups: readonly { readonly kind: PickupKind; readonly position: Vector }[];
+  readonly pickups: readonly LevelPickup[];
+}
+
+export interface LevelPickup {
+  readonly kind: PickupKind;
+  readonly position: Vector;
+  /** Porte ouverte par cette clé. */
+  readonly lock?: string;
 }
 
 export interface EnemySpawn {
@@ -43,7 +55,13 @@ export interface EnemySpawn {
   readonly twin: Vector | null;
 }
 
-const wallSymbols: Readonly<Record<string, WallKind>> = { '#': 'brick', '=': 'server', '|': 'panel' };
+const wallSymbols: Readonly<Record<string, WallKind>> = {
+  '#': 'brick',
+  '=': 'server',
+  '|': 'panel',
+  '%': 'trap',
+  '@': 'exit',
+};
 const enemySymbols: Readonly<Record<string, EnemyKind>> = {
   n: 'nullPointer',
   s: 'stackOverflow',
@@ -51,7 +69,13 @@ const enemySymbols: Readonly<Record<string, EnemyKind>> = {
   c: 'concurrentModification',
 };
 const twinSymbol = 'd';
-const pickupSymbols: Readonly<Record<string, PickupKind>> = { '+': 'health' };
+const pickupSymbols: Readonly<Record<string, PickupKind>> = {
+  '+': 'health',
+  p: 'outdatedDoc',
+  j: 'freshDoc',
+  w: 'tryCatch',
+  '*': 'ammo',
+};
 const startAngles: Readonly<Record<string, number>> = {
   '>': 0,
   v: Math.PI / 2,
@@ -64,10 +88,12 @@ export function parseLevel(source: LevelSource): Level {
   const width = source.rows[0]?.length ?? 0;
   const cells = new Uint8Array(width * height);
   const signs = new Map<number, readonly string[]>();
+  const locks = new Map<number, string>();
+  const doors = source.locks ?? [];
   let start: Level['start'] | undefined;
   const enemies: { kind: EnemyKind; position: Vector }[] = [];
   const twins: Vector[] = [];
-  const pickups: { kind: PickupKind; position: Vector }[] = [];
+  const pickups: LevelPickup[] = [];
 
   source.rows.forEach((row, y) => {
     if (row.length !== width) {
@@ -80,12 +106,19 @@ export function parseLevel(source: LevelSource): Level {
       const angle = startAngles[symbol];
       const enemy = enemySymbols[symbol];
       const pickup = pickupSymbols[symbol];
+      const door = doors.find((lock) => lock.door === symbol);
+      const key = doors.find((lock) => lock.key === symbol);
       const position = { x: x + 0.5, y: y + 0.5 };
       if (wall !== undefined) {
         cells[index] = wallKinds.indexOf(wall);
       } else if (sign !== undefined) {
         cells[index] = wallKinds.indexOf('sign');
         signs.set(index, sign);
+      } else if (door !== undefined) {
+        cells[index] = wallKinds.indexOf('door');
+        locks.set(index, door.name);
+      } else if (key !== undefined) {
+        pickups.push({ kind: 'key', position, lock: key.name });
       } else if (angle !== undefined) {
         if (start !== undefined) throw new Error(`${source.name} : plusieurs départs`);
         start = { position, angle };
@@ -102,6 +135,12 @@ export function parseLevel(source: LevelSource): Level {
   });
 
   if (start === undefined) throw new Error(`${source.name} : aucun départ`);
+  for (const { name } of doors) {
+    const hasDoor = [...locks.values()].includes(name);
+    if (!hasDoor || !pickups.some((pickup) => pickup.lock === name)) {
+      throw new Error(`${source.name} : il manque la porte ou la clé « ${name} »`);
+    }
+  }
   const teleporters = enemies.filter((enemy) => enemy.kind === 'concurrentModification');
   if (teleporters.length !== twins.length) {
     throw new Error(`${source.name} : ${teleporters.length} « c » pour ${twins.length} « d »`);
@@ -110,7 +149,7 @@ export function parseLevel(source: LevelSource): Level {
     ...enemy,
     twin: twins[teleporters.indexOf(enemy)] ?? null,
   }));
-  return { name: source.name, grid: { width, height, cells, signs }, start, spawns, pickups };
+  return { name: source.name, grid: { width, height, cells, signs, locks }, start, spawns, pickups };
 }
 
 /** Hors de la carte, tout est mur : un rayon ou un joueur ne peut pas en sortir. */

@@ -2,29 +2,67 @@ import { balance } from '../config/balance';
 import type { Vector } from '../core/math';
 import type { Enemy } from './enemies/types';
 import type { GameState } from './simulation';
+import { equipWeapon } from './weapons';
 
-export type PickupKind = 'health';
+export type PickupKind = 'health' | 'outdatedDoc' | 'freshDoc' | 'tryCatch' | 'ammo' | 'key';
 
 export interface Pickup {
   readonly id: number;
   readonly kind: PickupKind;
   readonly position: Vector;
+  /** Porte ouverte par cette clé. */
+  readonly lock?: string;
 }
 
-const { health } = balance.pickups;
+const { docs, health, reach } = balance.pickups;
+const { tryCatch } = balance.weapons;
 
-/** Ramasse ce qui est à portée. Un soin reste au sol tant que le joueur n'en a pas besoin. */
+/** Ramasse ce qui est à portée. Un objet inutile pour l'instant reste au sol. */
 export function stepPickups(state: GameState): void {
-  const { player } = state;
+  const { position } = state.player;
   for (const pickup of state.pickups) {
-    if (player.health >= balance.player.health) return;
-    const gapX = pickup.position.x - player.position.x;
-    const gapY = pickup.position.y - player.position.y;
-    if (Math.hypot(gapX, gapY) > health.reach) continue;
-    const amount = Math.min(health.amount, balance.player.health - player.health);
-    player.health += amount;
+    if (Math.hypot(pickup.position.x - position.x, pickup.position.y - position.y) > reach) continue;
+    const amount = takePickup(state, pickup);
+    if (amount === null) continue;
     state.pickups = state.pickups.filter((other) => other !== pickup);
-    state.events.push({ type: 'pickupTaken', amount, position: { ...pickup.position } });
+    const { kind, lock = '' } = pickup;
+    state.events.push({ type: 'pickupTaken', kind, amount, lock, position: { ...pickup.position } });
+  }
+}
+
+/** Applique l'effet d'un objet et renvoie la quantité gagnée, ou null s'il ne sert à rien. */
+function takePickup(state: GameState, { kind, lock }: Pickup): number | null {
+  const { player, stats } = state;
+  switch (kind) {
+    case 'health': {
+      const amount = Math.min(health.amount, balance.player.health - player.health);
+      if (amount <= 0) return null;
+      player.health += amount;
+      return amount;
+    }
+    case 'outdatedDoc':
+    case 'freshDoc': {
+      const amount = Math.min(docs[kind], balance.player.maxArmor - player.armor);
+      if (amount <= 0) return null;
+      player.armor += amount;
+      stats.docs += 1;
+      if (kind === 'outdatedDoc') stats.outdatedDocs += 1;
+      return amount;
+    }
+    case 'tryCatch':
+      state.weapons.push(kind);
+      state.ammo += tryCatch.startAmmo;
+      equipWeapon(state, kind);
+      return tryCatch.startAmmo;
+    case 'ammo': {
+      const amount = Math.min(tryCatch.ammoPerBox, tryCatch.maxAmmo - state.ammo);
+      if (amount <= 0) return null;
+      state.ammo += amount;
+      return amount;
+    }
+    case 'key':
+      if (lock !== undefined) state.keys.push(lock);
+      return 1;
   }
 }
 
