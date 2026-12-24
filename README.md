@@ -26,7 +26,7 @@ Puis ouvre <http://localhost:5173>.
 | Précision de l'image | P |
 | Couper ou remettre le son | M, ou le haut-parleur des menus |
 | Volume, de 0 à 100 % | curseur des menus |
-| Recommencer | R |
+| Recommencer | R, puis R pour confirmer |
 
 ## Les bugs
 
