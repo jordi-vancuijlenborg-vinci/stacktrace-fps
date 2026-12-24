@@ -32,9 +32,10 @@ body {
   pointer-events: none;
 }
 
+/* En bas à droite : le seul coin que le titre et les textes des menus laissent toujours libre. */
 #game .sound {
   position: fixed;
-  top: 1rem;
+  bottom: 1rem;
   right: 1rem;
   display: flex;
   align-items: center;

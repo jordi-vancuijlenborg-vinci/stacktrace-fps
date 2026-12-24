@@ -53,3 +53,41 @@ test('le curseur répond aux flèches du clavier', async ({ page }) => {
   await page.keyboard.press('ArrowLeft');
   await expect(slider).toHaveValue('79');
 });
+
+for (const viewport of [
+  { width: 800, height: 600 },
+  { width: 1100, height: 600 },
+  { width: 1366, height: 650 },
+  { width: 1920, height: 1080 },
+]) {
+  test(`le réglage du son ne recouvre aucun texte en ${viewport.width} x ${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await page.evaluate(() => document.fonts.ready);
+    const countCoveredPixels = async (): Promise<number> => {
+      await page.waitForTimeout(150);
+      return page.evaluate(() => {
+        const canvas = document.querySelector<HTMLCanvasElement>('canvas.interface')!;
+        const area = canvas.getBoundingClientRect();
+        const control = document.querySelector('.sound')!.getBoundingClientRect();
+        const { data } = canvas
+          .getContext('2d')!
+          .getImageData(control.left - area.left, control.top - area.top, control.width, control.height);
+        return data.filter((value, index) => index % 4 === 0 && value > 0).length;
+      });
+    };
+    expect(await countCoveredPixels()).toBe(0);
+
+    await page.keyboard.press('Enter');
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await expect.poll(() => page.evaluate(() => window.stacktrace!.phase)).toBe('paused');
+    expect(await countCoveredPixels()).toBe(0);
+
+    await page.keyboard.press('Enter');
+    await page.evaluate(() => {
+      window.stacktrace!.state.killer = 'concurrentModification';
+    });
+    await expect.poll(() => page.evaluate(() => window.stacktrace!.phase)).toBe('dead');
+    expect(await countCoveredPixels()).toBe(0);
+  });
+}
