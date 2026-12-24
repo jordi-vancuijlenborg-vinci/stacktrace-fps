@@ -84,8 +84,9 @@ export function drawPauseOverlay(buffer: CellBuffer, precision: Precision, time:
 }
 
 /** Demande confirmation avant de recommencer. Continuer reste l'action la plus facile. */
-export function drawConfirmOverlay(buffer: CellBuffer, time: number): void {
-  const { confirm, lines, prompt, title } = text.restart;
+export function drawConfirmOverlay(buffer: CellBuffer, levelIndex: number, time: number): void {
+  const { confirm, prompt, title } = text.restart;
+  const lines = text.restart.lines(levelIndex);
   let row = openPanel(buffer, 76, pixelFontHeight + lines.length + 11);
   drawBigTitle(buffer, row, title, tints.red);
   row += pixelFontHeight + 1;
@@ -106,8 +107,9 @@ export function drawDeathOverlay(buffer: CellBuffer, state: GameState, time: num
   drawPrompt(buffer, row + lines.length + 2, prompt, time);
 }
 
-export function drawFinishOverlay(buffer: CellBuffer, state: GameState, time: number): void {
-  const { next, prompt, report, subtitle, title } = text.finish;
+export function drawFinishOverlay(buffer: CellBuffer, state: GameState, levelIndex: number, time: number): void {
+  const { levels, report, title } = text.finish;
+  const { next, prompt, subtitle } = levels[levelIndex] ?? levels[0];
   const lines = report(summarizeRun(state));
   let row = openPanel(buffer, 80, pixelFontHeight + lines.length + 12);
   drawBigTitle(buffer, row, title);

@@ -4,6 +4,7 @@ import { createSound } from './audio/sound';
 import { createFixedStepper } from './core/fixedStep';
 import { createInput } from './core/input';
 import { audibleVolume, loadSettings, nextPrecision, saveSettings } from './core/settings';
+import { firstDayLoadout, packLoadout } from './game/loadout';
 import { createGame, stepGame, takeEvents, type GameState } from './game/simulation';
 import { createCamera, createProjection } from './render/camera';
 import { dimBuffer, drawTintedBorder, readText, tints } from './render/cellBuffer';
@@ -32,31 +33,42 @@ import { createScreen, type Screen } from './render/screen';
 import { createWorldRenderer, type WorldRenderer } from './render/worldRenderer';
 import { text } from './text/fr';
 import { createSoundControl } from './ui/soundControl';
-import { parseLevel } from './world/grid';
-import { microservices } from './world/levels/microservices';
+import { parseLevel, type Level } from './world/grid';
+import { levels as levelSources } from './world/levels';
 
 export type Phase = 'start' | 'playing' | 'paused' | 'confirming' | 'dead' | 'finished';
 
 export interface Game {
   readonly state: GameState;
   readonly phase: Phase;
+  /** Niveau en cours, à partir de 0. */
+  readonly levelIndex: number;
   /** Dernière image affichée, en texte brut : les textes, puis le décor. */
   readFrame(): string;
   dispose(): void;
 }
 
 /** Installe le jeu dans un élément de la page, qu'il remplit entièrement. */
-export function mountGame(container: HTMLElement): Game {
+export function mountGame(container: HTMLElement, firstLevel = 0): Game {
   const worldCanvas = document.createElement('canvas');
   const interfaceCanvas = document.createElement('canvas');
   interfaceCanvas.className = 'interface';
   container.append(worldCanvas, interfaceCanvas);
 
-  const level = parseLevel(microservices);
+  const levels = levelSources.map(parseLevel);
   const settings = loadSettings();
   const sound = createSound(audibleVolume(settings));
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let state = createGame(level);
+  const getLevel = (index: number): Level => {
+    const found = levels[index];
+    if (found === undefined) throw new Error(`Niveau ${index + 1} introuvable`);
+    return found;
+  };
+  let levelIndex = levels[firstLevel] === undefined ? 0 : firstLevel;
+  let level = getLevel(levelIndex);
+  /** Équipement au début du niveau : mourir ramène à ce point, pas au premier jour. */
+  let loadout = firstDayLoadout;
+  let state = createGame(level, loadout);
   let effects: Effects = createEffects();
   let phase: Phase = 'start';
   let phaseStartedAt = performance.now();
@@ -66,6 +78,9 @@ export function mountGame(container: HTMLElement): Game {
   let interfaceScreen: Screen;
   let worldRenderer: WorldRenderer;
 
+  const resetWorldRenderer = (): void => {
+    worldRenderer = createWorldRenderer(level.grid, worldScreen.buffer.columns);
+  };
   const resizeWorld = (): void => {
     worldScreen = createScreen(worldCanvas, {
       cssWidth: container.clientWidth,
@@ -74,7 +89,7 @@ export function mountGame(container: HTMLElement): Game {
       font: display.worldFont,
       isTransparent: false,
     });
-    worldRenderer = createWorldRenderer(level.grid, worldScreen.buffer.columns);
+    resetWorldRenderer();
   };
   const resizeInterface = (): void => {
     interfaceScreen = createScreen(interfaceCanvas, {
@@ -104,16 +119,29 @@ export function mountGame(container: HTMLElement): Game {
     input.releaseAll();
     stepper.reset();
   };
+  const announceLevel = (): void => {
+    showNotice(text.level.announce(levelIndex + 1, level.name), display.levelNoticeMs);
+  };
+  /** Reprend au début du niveau en cours. */
   const restart = (): void => {
-    state = createGame(level);
+    state = createGame(level, loadout);
     effects = createEffects();
     setPhase('playing');
+    announceLevel();
+  };
+  const goToNextLevel = (): void => {
+    const isLast = levelIndex === levels.length - 1;
+    loadout = isLast ? firstDayLoadout : packLoadout(state);
+    levelIndex = isLast ? 0 : levelIndex + 1;
+    level = getLevel(levelIndex);
+    resetWorldRenderer();
+    restart();
   };
   const pause = (): void => {
     if (phase === 'playing' || phase === 'confirming') setPhase('paused');
   };
-  const showNotice = (content: string): void => {
-    notice = { content, until: performance.now() + display.noticeMs };
+  const showNotice = (content: string, milliseconds: number = display.noticeMs): void => {
+    notice = { content, until: performance.now() + milliseconds };
   };
   const toggleSound = (): void => {
     settings.isMuted = !settings.isMuted;
@@ -139,8 +167,13 @@ export function mountGame(container: HTMLElement): Game {
       const isOver = phase === 'dead' || phase === 'finished';
       // Évite de relancer par accident quand la partie se termine en plein tir.
       if (isOver && performance.now() - phaseStartedAt < display.deathDelayMs) return;
-      if (isOver) restart();
-      else if (phase !== 'playing') setPhase('playing');
+      if (phase === 'finished') goToNextLevel();
+      else if (phase === 'dead') restart();
+      else if (phase !== 'playing') {
+        const isFirstStart = phase === 'start';
+        setPhase('playing');
+        if (isFirstStart) announceLevel();
+      }
       sound.unlock();
       input.requestPointerLock();
     },
@@ -217,9 +250,9 @@ export function mountGame(container: HTMLElement): Game {
       dimBuffer(buffer, 0.3);
       if (phase === 'start') drawStartOverlay(interfaceBuffer, settings.precision, now / 1000);
       if (phase === 'paused') drawPauseOverlay(interfaceBuffer, settings.precision, now / 1000);
-      if (phase === 'confirming') drawConfirmOverlay(interfaceBuffer, now / 1000);
+      if (phase === 'confirming') drawConfirmOverlay(interfaceBuffer, levelIndex, now / 1000);
       if (phase === 'dead') drawDeathOverlay(interfaceBuffer, state, now / 1000);
-      if (phase === 'finished') drawFinishOverlay(interfaceBuffer, state, now / 1000);
+      if (phase === 'finished') drawFinishOverlay(interfaceBuffer, state, levelIndex, now / 1000);
     }
     if (phase === 'playing' && now < notice.until) drawNotice(interfaceBuffer, notice.content);
     if (areStatsVisible) drawStats(interfaceBuffer, 1000 / smoothedInterval, frameMs, drawnCells);
@@ -238,6 +271,9 @@ export function mountGame(container: HTMLElement): Game {
     },
     get phase() {
       return phase;
+    },
+    get levelIndex() {
+      return levelIndex;
     },
     readFrame: () => `${readText(interfaceScreen.buffer)}\n${readText(worldScreen.buffer)}`,
     dispose() {

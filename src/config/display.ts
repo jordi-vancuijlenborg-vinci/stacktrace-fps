@@ -55,6 +55,7 @@ export const display = {
   },
   /** Durée d'affichage d'un message bref, en millisecondes. */
   noticeMs: 1600,
+  levelNoticeMs: 3200,
   /** Délai avant de pouvoir relancer la partie après la fin d'une partie, en millisecondes. */
   deathDelayMs: 700,
   /** Délai avant de pouvoir confirmer un redémarrage, en millisecondes. */

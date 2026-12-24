@@ -3,6 +3,7 @@ import type { Controls } from '../core/input';
 import { approach, type Vector } from '../core/math';
 import { moveWithCollisions } from '../world/collision';
 import type { Grid, Level } from '../world/grid';
+import type { Loadout } from './loadout';
 
 export interface Player {
   health: number;
@@ -18,11 +19,11 @@ export interface Player {
   previous: { position: Vector; angle: number; distanceWalked: number };
 }
 
-export function createPlayer(start: Level['start']): Player {
+export function createPlayer(start: Level['start'], { armor, health }: Loadout): Player {
   const position = { ...start.position };
   return {
-    health: balance.player.health,
-    armor: 0,
+    health,
+    armor,
     position,
     velocity: { x: 0, y: 0 },
     angle: start.angle,

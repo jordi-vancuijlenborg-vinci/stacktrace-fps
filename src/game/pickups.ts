@@ -50,14 +50,16 @@ function takePickup(state: GameState, { kind, lock }: Pickup): number | null {
       return amount;
     }
     case 'tryCatch':
-      state.weapons.push(kind);
-      state.ammo += tryCatch.startAmmo;
-      equipWeapon(state, kind);
-      return tryCatch.startAmmo;
     case 'ammo': {
-      const amount = Math.min(tryCatch.ammoPerBox, tryCatch.maxAmmo - state.ammo);
-      if (amount <= 0) return null;
+      const isNewWeapon = kind === 'tryCatch' && !state.weapons.includes(kind);
+      const supply = kind === 'tryCatch' ? tryCatch.startAmmo : tryCatch.ammoPerBox;
+      const amount = Math.min(supply, tryCatch.maxAmmo - state.ammo);
+      if (amount <= 0 && !isNewWeapon) return null;
       state.ammo += amount;
+      if (isNewWeapon) {
+        state.weapons.push('tryCatch');
+        equipWeapon(state, 'tryCatch');
+      }
       return amount;
     }
     case 'key':

@@ -7,6 +7,8 @@ export const balance = {
   },
   player: {
     health: 100,
+    /** Vie minimale au début d'un niveau, même si le précédent s'est mal fini. */
+    minStartHealth: 60,
     maxArmor: 100,
     /** Part des dégâts absorbée par l'armure, tant qu'il en reste. */
     armorAbsorption: 0.5,

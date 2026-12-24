@@ -5,6 +5,7 @@ import { stepEnemies } from './enemies';
 import { createEnemy } from './enemies/enemy';
 import type { Enemy } from './enemies/types';
 import type { GameEvent, Killer } from './events';
+import { firstDayLoadout, type Loadout } from './loadout';
 import { stepPickups, type Pickup } from './pickups';
 import { createPlayer, stepPlayer, type Player } from './player';
 import { stepWalls, type DoorOpening } from './walls';
@@ -55,13 +56,13 @@ export interface GameState {
   events: GameEvent[];
 }
 
-export function createGame(source: Level): GameState {
+export function createGame(source: Level, loadout: Loadout = firstDayLoadout): GameState {
   // Chaque partie a sa propre grille : recommencer referme les portes.
   const grid = { ...source.grid, cells: source.grid.cells.slice() };
   const level = { ...source, grid };
   return {
     level,
-    player: createPlayer(level.start),
+    player: createPlayer(level.start, loadout),
     flow: createFlowField(grid),
     stats: {
       shots: 0,
@@ -78,10 +79,10 @@ export function createGame(source: Level): GameState {
     pickups: level.pickups.map((pickup, id) => ({ ...pickup, id })),
     nextPickupId: level.pickups.length,
     dropProgress: 0,
-    weapons: ['consoleLog'],
-    weapon: 'consoleLog',
+    weapons: [...loadout.weapons],
+    weapon: loadout.weapon,
     weaponCooldown: 0,
-    ammo: 0,
+    ammo: loadout.ammo,
     keys: [],
     openings: [],
     trapCooldown: 0,

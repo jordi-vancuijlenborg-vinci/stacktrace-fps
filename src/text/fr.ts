@@ -14,6 +14,9 @@ function countDocs({ docs, outdatedDocs }: RunSummary): string {
 /** Tous les textes affichés par le jeu. */
 export const text = {
   title: 'STACKTRACE',
+  level: {
+    announce: (level: number, name: string) => `Niveau ${level} : ${name}`,
+  },
   start: {
     pitch: [
       'Ticket n° 4217 : « un petit bug ».',
@@ -36,9 +39,12 @@ export const text = {
   },
   restart: {
     title: 'RESET',
-    lines: ['git reset --hard : tout ce qui n’est pas commité sera perdu.', 'Rien n’est commité.'],
+    lines: (levelIndex: number): string[] => [
+      'git reset --hard : tout ce qui n’est pas commité sera perdu.',
+      levelIndex === 0 ? 'Rien n’est commité.' : 'Le niveau précédent est commité. Pas celui-ci.',
+    ],
     prompt: 'Clique ou appuie sur Entrée pour continuer la partie',
-    confirm: 'R encore une fois pour tout recommencer',
+    confirm: 'R encore une fois pour recommencer le niveau',
   },
   death: {
     title: 'CRASH',
@@ -63,9 +69,14 @@ export const text = {
   },
   finish: {
     title: 'LGTM',
-    subtitle: 'Merge request approuvée en 4 secondes. Personne ne l’a lue.',
-    prompt: 'Clique ou appuie sur Entrée pour tout recommencer proprement',
-    next: 'Niveau suivant : le monolithe Java 8. En développement depuis 2009.',
+    /** Un texte par niveau, dans l'ordre. */
+    levels: [
+      {
+        subtitle: 'Merge request approuvée en 4 secondes. Personne ne l’a lue.',
+        next: 'Niveau suivant : le monolithe Java 8. En développement depuis 2009.',
+        prompt: 'Clique ou appuie sur Entrée pour tout recommencer proprement',
+      },
+    ],
     report: (summary: RunSummary): string[] => [
       `Durée           ${formatDuration(summary.seconds)}, pour une estimation de 5 minutes`,
       `Bugs corrigés   ${summary.kills}`,
