@@ -139,7 +139,7 @@ export function drawHud(buffer: CellBuffer, state: GameState, log: readonly LogL
   // Sur un petit écran, la place revient à la vie du joueur.
   if (buffer.columns >= 60) {
     const weapon = hud.weapons[state.weapon];
-    const ammo = hud.ammo[state.weapon](state.ammo);
+    const ammo = hud.ammo[state.weapon](state.weapon === 'gitRevert' ? state.reverts : state.ammo);
     const isEmpty = state.weapon === 'tryCatch' && state.ammo === 0;
     drawText(buffer, right(weapon), row - 1, weapon);
     drawText(buffer, right(ammo), row, ammo, isEmpty ? 1 : 0.5, isEmpty ? tints.red : tints.gray);

@@ -4,7 +4,7 @@ import type { Enemy } from './enemies/types';
 import type { GameState } from './simulation';
 import { equipWeapon } from './weapons';
 
-export type PickupKind = 'health' | 'outdatedDoc' | 'freshDoc' | 'tryCatch' | 'ammo' | 'key';
+export type PickupKind = 'health' | 'outdatedDoc' | 'freshDoc' | 'tryCatch' | 'ammo' | 'gitRevert' | 'key';
 
 export interface Pickup {
   readonly id: number;
@@ -62,6 +62,11 @@ function takePickup(state: GameState, { kind, lock }: Pickup): number | null {
       }
       return amount;
     }
+    case 'gitRevert':
+      // Pas mise en main d'office : un tir en cours gâcherait la seule charge.
+      if (!state.weapons.includes(kind)) state.weapons.push(kind);
+      state.reverts += 1;
+      return 1;
     case 'key':
       if (lock !== undefined) state.keys.push(lock);
       return 1;

@@ -11,6 +11,7 @@ import { blitSprite } from './sprites/blitSprite';
 import { createEnemyModels } from './sprites/enemyModels';
 import { createItemModels } from './sprites/itemModels';
 import type { SpriteFrame } from './sprites/painter';
+import { createRevertModel } from './sprites/revertModel';
 import { createShotgunModel } from './sprites/shotgunModel';
 import { createWeaponModel, type WeaponModel } from './sprites/weaponModel';
 import { lightAt, type WorldRenderer } from './worldRenderer';
@@ -20,6 +21,7 @@ const items = createItemModels();
 const weapons: Readonly<Record<WeaponKind, WeaponModel>> = {
   consoleLog: createWeaponModel(),
   tryCatch: createShotgunModel(),
+  gitRevert: createRevertModel(),
 };
 const attackSeconds = 0.22;
 const hurtSeconds = 0.07;
@@ -163,7 +165,9 @@ function drawWeapon(
   const rows = buffer.rows * 0.54 * (1 + recoil * 0.1);
   const swayX = Math.cos(stride.phase / 2) * stride.strength * buffer.rows * 0.03;
   const swayY = Math.abs(Math.sin(stride.phase / 2)) * stride.strength * buffer.rows * 0.022;
-  blitSprite(buffer, effects.flash > 0 ? weapon.firing : weapon.idle, {
+  // La poignée du `git revert` reste enfoncée tant que la vague avance.
+  const isFiring = state.weapon === 'gitRevert' ? state.revert !== null : effects.flash > 0;
+  blitSprite(buffer, isFiring ? weapon.firing : weapon.idle, {
     centerColumn: buffer.columns / 2 + swayX * cellAspect,
     bottomRow: buffer.rows * (1.03 + recoil * 0.075 + effects.lowered * 0.55) + swayY,
     columns: rows * cellAspect,

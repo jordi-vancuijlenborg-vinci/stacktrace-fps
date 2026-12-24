@@ -101,6 +101,29 @@ const tryCatch: Drawing = {
   ],
 };
 
+/** Détonateur, avec sa flèche de retour en arrière. */
+const gitRevert: Drawing = {
+  pixel: 0.105,
+  thickness: 0.36,
+  rows: [
+    '..###########..',
+    '..###########..',
+    '......+++......',
+    '......+++......',
+    '......+++......',
+    '.#############.',
+    '###############',
+    '##-----------##',
+    '##---#-------##',
+    '##--########-##',
+    '##---#-----#-##',
+    '##---------#-##',
+    '##----######-##',
+    '##-----------##',
+    '###############',
+  ],
+};
+
 /** Donne de l'épaisseur à un dessin, vu sous un angle donné autour de la verticale. */
 function createFrame({ pixel, rows, thickness }: Drawing, angle: number): SpriteFrame {
   const cos = Math.cos(angle);
@@ -146,6 +169,7 @@ export function createItemModels(): Readonly<Record<PickupKind, ItemModel>> {
     freshDoc: docModel,
     tryCatch: { frames: createSpinningModel(tryCatch), turns: 1 },
     ammo: { frames: createSpinningModel(ammo), turns: 1 },
+    gitRevert: { frames: createSpinningModel(gitRevert), turns: 1 },
     key: { frames: createSpinningModel(key), turns: 1 },
   };
 }

@@ -9,6 +9,7 @@ export interface Loadout {
   readonly weapons: readonly WeaponKind[];
   readonly weapon: WeaponKind;
   readonly ammo: number;
+  readonly reverts: number;
 }
 
 /** Équipement d'un stagiaire le premier jour. */
@@ -18,9 +19,10 @@ export const firstDayLoadout: Loadout = {
   weapons: ['consoleLog'],
   weapon: 'consoleLog',
   ammo: 0,
+  reverts: 0,
 };
 
-export function packLoadout({ ammo, player, weapon, weapons }: GameState): Loadout {
+export function packLoadout({ ammo, player, reverts, weapon, weapons }: GameState): Loadout {
   return {
     // Un niveau fini de justesse ne doit pas rendre le suivant injouable.
     health: Math.max(player.health, balance.player.minStartHealth),
@@ -28,5 +30,6 @@ export function packLoadout({ ammo, player, weapon, weapons }: GameState): Loado
     weapons: [...weapons],
     weapon,
     ammo,
+    reverts,
   };
 }

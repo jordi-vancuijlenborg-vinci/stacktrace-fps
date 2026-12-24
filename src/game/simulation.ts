@@ -7,6 +7,7 @@ import type { Enemy } from './enemies/types';
 import type { GameEvent, Killer } from './events';
 import { firstDayLoadout, type Loadout } from './loadout';
 import { stepPickups, type Pickup } from './pickups';
+import { stepRevert, type RevertWave } from './revert';
 import { createPlayer, stepPlayer, type Player } from './player';
 import { stepWalls, type DoorOpening } from './walls';
 import { stepWeapon, type WeaponKind } from './weapons';
@@ -21,6 +22,9 @@ export interface GameStats {
   docs: number;
   outdatedDocs: number;
   trapsTouched: number;
+  /** Charges de `git revert` utilisées, et bugs annulés ainsi. */
+  reverts: number;
+  reverted: number;
 }
 
 export interface GameState {
@@ -39,8 +43,13 @@ export interface GameState {
   weapons: WeaponKind[];
   weapon: WeaponKind;
   weaponCooldown: number;
+  /** Vrai si la détente a été relâchée depuis le dernier changement d'arme. */
+  isTriggerFree: boolean;
   /** Munitions du `try/catch`. */
   ammo: number;
+  /** Charges de `git revert`, et vague en cours. */
+  reverts: number;
+  revert: RevertWave | null;
   /** Noms des portes que le joueur peut ouvrir. */
   keys: string[];
   openings: DoorOpening[];
@@ -73,6 +82,8 @@ export function createGame(source: Level, loadout: Loadout = firstDayLoadout): G
       docs: 0,
       outdatedDocs: 0,
       trapsTouched: 0,
+      reverts: 0,
+      reverted: 0,
     },
     enemies: level.spawns.map(({ kind, position, twin }, id) => createEnemy(id, kind, position, twin)),
     nextEnemyId: level.spawns.length,
@@ -82,7 +93,10 @@ export function createGame(source: Level, loadout: Loadout = firstDayLoadout): G
     weapons: [...loadout.weapons],
     weapon: loadout.weapon,
     weaponCooldown: 0,
+    isTriggerFree: true,
     ammo: loadout.ammo,
+    reverts: loadout.reverts,
+    revert: null,
     keys: [],
     openings: [],
     trapCooldown: 0,
@@ -102,6 +116,7 @@ export function stepGame(state: GameState, controls: Controls, seconds: number):
   stepWalls(state, seconds);
   if (state.killer !== null || state.isFinished) return;
   stepWeapon(state, controls, seconds);
+  stepRevert(state, seconds);
   stepEnemies(state, seconds);
   if (state.killer === null) stepPickups(state);
 }

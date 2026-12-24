@@ -59,6 +59,12 @@ export const balance = {
       ammoPerBox: 4,
       maxAmmo: 24,
     },
+    gitRevert: {
+      /** Vitesse de la vague, en cases par seconde. */
+      waveSpeed: 15,
+      /** Temps avant de réessayer quand il n'y a rien à annuler. */
+      refusalSeconds: 0.8,
+    },
   },
   walls: {
     /** `reach` : distance de réaction, à partir du corps du joueur. */

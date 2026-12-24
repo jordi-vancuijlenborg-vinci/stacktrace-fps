@@ -26,7 +26,7 @@ export const text = {
     controls: [
       'Se déplacer   ZQSD, WASD ou flèches haut et bas',
       'Regarder      souris ou flèches gauche et droite',
-      'Tirer         clic ou Espace, armes : 1, 2 ou molette',
+      'Tirer         clic ou Espace, armes : 1, 2, 3 ou molette',
       'Courir        Maj',
       'Pause         Échap',
       'Réglages      P : précision, M : son, R : recommencer',
@@ -60,6 +60,7 @@ export const text = {
       ...(summary.tryCatches > 0
         ? [`    at TryCatch.avalerSansRegarder(${summary.tryCatches} exception${summary.tryCatches > 1 ? 's' : ''})`]
         : []),
+      ...(summary.reverts > 0 ? [`    at GitRevert.effacerLesTraces(${summary.reverted} bug${summary.reverted > 1 ? 's' : ''})`] : []),
       `    at Documentation.lire(${countDocs(summary)})`,
       ...(summary.trapsTouched > 0
         ? [`    at MurNePasToucher.toucherQuandMeme(${summary.trapsTouched} fois)`]
@@ -98,10 +99,11 @@ export const text = {
     health: 'VIE',
     armor: 'DOC',
     keys: (names: readonly string[]) => `CLÉS SSH : ${names.join(', ').toLowerCase()}`,
-    weapons: { consoleLog: 'console.log()', tryCatch: 'try { } catch { }' },
+    weapons: { consoleLog: 'console.log()', tryCatch: 'try { } catch { }', gitRevert: 'git revert HEAD' },
     ammo: {
       consoleLog: () => 'munitions : infinies, hélas',
       tryCatch: (count: number) => `blocs try : ${count}`,
+      gitRevert: (count: number) => (count === 0 ? 'retour en arrière...' : count === 1 ? 'une seule fois, choisis bien' : `${count} fois`),
     },
     bugs: (count: number) => `BUGS OUVERTS : ${count}`,
   },
@@ -122,9 +124,13 @@ export const text = {
       freshDoc: (amount: number, _lock: string) => `[doc]     à jour ! Encadre-la. +${amount} % d'armure`,
       tryCatch: (amount: number, _lock: string) => `[git]     try/catch récupéré, avec ${amount} blocs try`,
       ammo: (amount: number, _lock: string) => `[git]     +${amount} blocs try`,
+      gitRevert: (_amount: number, _lock: string) => '[git]     git revert récupéré : touche 3, une seule fois',
       key: (_amount: number, lock: string) => `[ssh]     clé « ${lock.toLowerCase()} » trouvée dans un dépôt public`,
     },
     ammoEmpty: '[catch]   plus aucun bloc try. Retour au console.log.',
+    revertStarted: (count: number) =>
+      `[git]     ${count} bug${count > 1 ? 's' : ''} annulé${count > 1 ? 's' : ''}. L'auteur n'a pas été prévenu.`,
+    revertRefused: '[git]     nothing to commit, working tree clean',
     doorOpened: (lock: string) => `[ssh]     connecté à ${lock.toLowerCase()}`,
     doorDenied: (lock: string) => `[ssh]     ${lock.toLowerCase()} : Permission denied (publickey)`,
     trapTouched: "[prod]    C'était écrit dessus.",

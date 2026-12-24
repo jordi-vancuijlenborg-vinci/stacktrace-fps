@@ -2,7 +2,7 @@ import { display } from '../config/display';
 import type { Vector } from '../core/math';
 import type { EnemyKind } from '../game/enemies/types';
 import type { GameEvent } from '../game/events';
-import type { WeaponKind } from '../game/weapons';
+import type { GunKind } from '../game/weapons';
 import { text } from '../text/fr';
 import { drawText, packCell, tints, type CellBuffer, type Tint } from './cellBuffer';
 import { projectPoint, type Camera, type Projection } from './camera';
@@ -47,8 +47,8 @@ export interface Effects {
   recoil: number;
   /** De 0 (en main) à 1 (hors de l'écran), pendant un changement d'arme. */
   lowered: number;
-  /** Dernière arme utilisée : elle décide de ce qui s'affiche aux impacts. */
-  weapon: WeaponKind;
+  /** Dernière arme à avoir tiré : elle décide de ce qui s'affiche aux impacts. */
+  weapon: GunKind;
   /** Lumière du tir, de 0 à 1. */
   flash: number;
   /** Rouge au bord de l'écran, de 0 à 1. */
@@ -149,6 +149,15 @@ export function handleEvent(effects: Effects, event: GameEvent, viewer: Vector):
       break;
     case 'ammoEmpty':
       addLog(effects, text.log.ammoEmpty);
+      break;
+    case 'revertStarted':
+      effects.recoil = 1;
+      effects.flash = 1;
+      effects.shake = tuning.shake.revert;
+      addLog(effects, text.log.revertStarted(event.count));
+      break;
+    case 'revertRefused':
+      addLog(effects, text.log.revertRefused);
       break;
     case 'wallHit': {
       const position = pullToward(event.position, viewer, 0.08);
