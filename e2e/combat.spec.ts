@@ -14,6 +14,15 @@ async function faceEnemy(page: Page, distance: number, health: number): Promise<
   );
 }
 
+/** R demande confirmation, puis R confirme, après un court délai. */
+async function restart(page: Page): Promise<void> {
+  await page.keyboard.press('KeyR');
+  await expect.poll(() => page.evaluate(() => window.stacktrace!.phase)).toBe('confirming');
+  await page.waitForTimeout(500);
+  await page.keyboard.press('KeyR');
+  await expect.poll(() => page.evaluate(() => window.stacktrace!.phase)).toBe('playing');
+}
+
 test('on abat un bug avec Espace, puis on les réintroduit avec R', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -26,7 +35,7 @@ test('on abat un bug avec Espace, puis on les réintroduit avec R', async ({ pag
   await page.keyboard.up('Space');
   await expect.poll(() => page.evaluate(() => window.stacktrace!.readFrame())).toContain('[corrigé] MemoryLeak');
 
-  await page.keyboard.press('KeyR');
+  await restart(page);
   const restarted = await page.evaluate(() => {
     const { enemies, stats } = window.stacktrace!.state;
     return { enemies: enemies.length, kills: stats.kills };
@@ -82,4 +91,30 @@ test('un soin ramassé remonte la vie affichée', async ({ page }) => {
   const frame = await page.evaluate(() => window.stacktrace!.readFrame());
   expect(frame).toContain('75 %');
   expect(frame).toContain('[café]');
+});
+
+test('R ne fait rien perdre sans confirmation, même en appuyant deux fois de suite', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.press('Enter');
+  await page.evaluate(() => {
+    const { state } = window.stacktrace!;
+    state.enemies = [];
+    state.stats.kills = 7;
+  });
+  await page.keyboard.press('KeyR');
+  await page.keyboard.press('KeyR');
+  await expect.poll(() => page.evaluate(() => window.stacktrace!.readFrame())).toContain('git reset --hard');
+  const readRun = () =>
+    page.evaluate(() => {
+      const { phase, state } = window.stacktrace!;
+      return { phase, kills: state.stats.kills, time: state.time };
+    });
+  const asked = await readRun();
+  expect(asked).toMatchObject({ phase: 'confirming', kills: 7 });
+
+  // La partie attend la réponse.
+  await page.waitForTimeout(500);
+  expect((await readRun()).time).toBe(asked.time);
+  await page.keyboard.press('Enter');
+  expect(await readRun()).toMatchObject({ phase: 'playing', kills: 7 });
 });

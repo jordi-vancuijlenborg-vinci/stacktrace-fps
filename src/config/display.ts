@@ -57,6 +57,8 @@ export const display = {
   noticeMs: 1600,
   /** Délai avant de pouvoir relancer la partie après la fin d'une partie, en millisecondes. */
   deathDelayMs: 700,
+  /** Délai avant de pouvoir confirmer un redémarrage, en millisecondes. */
+  confirmDelayMs: 400,
   /** Nombre maximal de pixels calculés par image, pour rester fluide en 4K. */
   maxPixels: 4_000_000,
   /** Hauteur d'une cellule par rapport à sa largeur. */

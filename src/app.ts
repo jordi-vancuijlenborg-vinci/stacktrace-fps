@@ -16,6 +16,7 @@ import {
   type Effects,
 } from './render/effects';
 import {
+  drawConfirmOverlay,
   drawCrosshair,
   drawDeathOverlay,
   drawFinishOverlay,
@@ -34,7 +35,7 @@ import { createSoundControl } from './ui/soundControl';
 import { parseLevel } from './world/grid';
 import { microservices } from './world/levels/microservices';
 
-export type Phase = 'start' | 'playing' | 'paused' | 'dead' | 'finished';
+export type Phase = 'start' | 'playing' | 'paused' | 'confirming' | 'dead' | 'finished';
 
 export interface Game {
   readonly state: GameState;
@@ -99,7 +100,7 @@ export function mountGame(container: HTMLElement): Game {
     phase = next;
     phaseStartedAt = performance.now();
     // Pendant la partie, la souris est capturée : le réglage ne serait pas cliquable.
-    soundControl.setHidden(next === 'playing');
+    soundControl.setHidden(next === 'playing' || next === 'confirming');
     input.releaseAll();
     stepper.reset();
   };
@@ -109,7 +110,7 @@ export function mountGame(container: HTMLElement): Game {
     setPhase('playing');
   };
   const pause = (): void => {
-    if (phase === 'playing') setPhase('paused');
+    if (phase === 'playing' || phase === 'confirming') setPhase('paused');
   };
   const showNotice = (content: string): void => {
     notice = { content, until: performance.now() + display.noticeMs };
@@ -156,7 +157,9 @@ export function mountGame(container: HTMLElement): Game {
     },
     onToggleSound: toggleSound,
     onRestart() {
-      if (phase === 'playing') restart();
+      if (phase === 'playing' || phase === 'paused') setPhase('confirming');
+      // Le délai évite qu'un double appui involontaire suffise à tout perdre.
+      else if (phase === 'confirming' && performance.now() - phaseStartedAt > display.confirmDelayMs) restart();
     },
   });
 
@@ -178,7 +181,7 @@ export function mountGame(container: HTMLElement): Game {
       handleEvent(effects, event, state.player.position);
       sound.play(event, state.player);
     }
-    if (phase !== 'start' && phase !== 'paused') stepEffects(effects, Math.min(seconds, 0.1));
+    if (phase === 'playing' || phase === 'dead' || phase === 'finished') stepEffects(effects, Math.min(seconds, 0.1));
     if (phase === 'playing' && state.killer !== null) setPhase('dead');
     if (phase === 'playing' && state.isFinished) setPhase('finished');
   };
@@ -214,6 +217,7 @@ export function mountGame(container: HTMLElement): Game {
       dimBuffer(buffer, 0.3);
       if (phase === 'start') drawStartOverlay(interfaceBuffer, settings.precision, now / 1000);
       if (phase === 'paused') drawPauseOverlay(interfaceBuffer, settings.precision, now / 1000);
+      if (phase === 'confirming') drawConfirmOverlay(interfaceBuffer, now / 1000);
       if (phase === 'dead') drawDeathOverlay(interfaceBuffer, state, now / 1000);
       if (phase === 'finished') drawFinishOverlay(interfaceBuffer, state, now / 1000);
     }

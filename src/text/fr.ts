@@ -34,6 +34,12 @@ export const text = {
     lines: ['Point d’arrêt atteint. Le bug, lui, continue.'],
     prompt: 'Clique ou appuie sur Entrée pour reprendre l’exécution',
   },
+  restart: {
+    title: 'RESET',
+    lines: ['git reset --hard : tout ce qui n’est pas commité sera perdu.', 'Rien n’est commité.'],
+    prompt: 'Clique ou appuie sur Entrée pour continuer la partie',
+    confirm: 'R encore une fois pour tout recommencer',
+  },
   death: {
     title: 'CRASH',
     prompt: 'Clique ou appuie sur Entrée pour relancer le processus',
