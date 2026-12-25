@@ -4,7 +4,8 @@ import { createSound } from './audio/sound';
 import { createFixedStepper } from './core/fixedStep';
 import { createInput } from './core/input';
 import { audibleVolume, loadSettings, nextPrecision, saveSettings } from './core/settings';
-import { firstDayLoadout, packLoadout } from './game/loadout';
+import { firstDayLoadout, packLoadout, type Loadout } from './game/loadout';
+import { loadProgress, saveProgress } from './game/progress';
 import { createGame, stepGame, takeEvents, type GameState } from './game/simulation';
 import { createCamera, createProjection } from './render/camera';
 import { dimBuffer, drawTintedBorder, readText, tints } from './render/cellBuffer';
@@ -49,8 +50,11 @@ export interface Game {
   dispose(): void;
 }
 
-/** Installe le jeu dans un élément de la page, qu'il remplit entièrement. */
-export function mountGame(container: HTMLElement, firstLevel = 0): Game {
+/**
+ * Installe le jeu dans un élément de la page, qu'il remplit entièrement.
+ * Sans `firstLevel`, la partie reprend au dernier niveau débloqué.
+ */
+export function mountGame(container: HTMLElement, firstLevel?: number): Game {
   const worldCanvas = document.createElement('canvas');
   const interfaceCanvas = document.createElement('canvas');
   interfaceCanvas.className = 'interface';
@@ -65,10 +69,11 @@ export function mountGame(container: HTMLElement, firstLevel = 0): Game {
     if (found === undefined) throw new Error(`Niveau ${index + 1} introuvable`);
     return found;
   };
-  let levelIndex = levels[firstLevel] === undefined ? 0 : firstLevel;
+  const progress = loadProgress(levels.length);
+  let levelIndex = firstLevel !== undefined && levels[firstLevel] !== undefined ? firstLevel : progress.length - 1;
   let level = getLevel(levelIndex);
   /** Équipement au début du niveau : mourir ramène à ce point, pas au premier jour. */
-  let loadout = firstDayLoadout;
+  let loadout = progress[levelIndex] ?? firstDayLoadout;
   let state = createGame(level, loadout);
   let effects: Effects = createEffects();
   let phase: Phase = 'start';
@@ -130,12 +135,24 @@ export function mountGame(container: HTMLElement, firstLevel = 0): Game {
     setPhase('playing');
     announceLevel();
   };
-  const goToNextLevel = (): void => {
-    const isLast = levelIndex === levels.length - 1;
-    loadout = isLast ? firstDayLoadout : packLoadout(state);
-    levelIndex = isLast ? 0 : levelIndex + 1;
-    level = getLevel(levelIndex);
+  const loadLevel = (index: number, startLoadout: Loadout): void => {
+    levelIndex = index;
+    level = getLevel(index);
+    loadout = startLoadout;
+    state = createGame(level, loadout);
     resetWorldRenderer();
+  };
+  /** Le niveau fini est acquis dès l'écran de bilan, même si la page est fermée à ce moment-là. */
+  const unlockNextLevel = (): void => {
+    const next = levelIndex + 1;
+    // Un niveau atteint sans les précédents, pendant le développement, n'est pas enregistré.
+    if (next >= levels.length || next > progress.length) return;
+    progress[next] = packLoadout(state);
+    saveProgress(progress);
+  };
+  const goToNextLevel = (): void => {
+    if (levelIndex === levels.length - 1) loadLevel(0, firstDayLoadout);
+    else loadLevel(levelIndex + 1, packLoadout(state));
     restart();
   };
   const pause = (): void => {
@@ -190,6 +207,10 @@ export function mountGame(container: HTMLElement, firstLevel = 0): Game {
       showNotice(getPrecisionNotice(settings.precision));
     },
     onToggleSound: toggleSound,
+    onDigit(index) {
+      const unlocked = progress[index];
+      if (phase === 'start' && index !== levelIndex && unlocked !== undefined) loadLevel(index, unlocked);
+    },
     onRestart() {
       if (phase === 'playing' || phase === 'paused') setPhase('confirming');
       // Le délai évite qu'un double appui involontaire suffise à tout perdre.
@@ -217,7 +238,10 @@ export function mountGame(container: HTMLElement, firstLevel = 0): Game {
     }
     if (phase === 'playing' || phase === 'dead' || phase === 'finished') stepEffects(effects, Math.min(seconds, 0.1));
     if (phase === 'playing' && state.killer !== null) setPhase('dead');
-    if (phase === 'playing' && state.isFinished) setPhase('finished');
+    if (phase === 'playing' && state.isFinished) {
+      setPhase('finished');
+      unlockNextLevel();
+    }
   };
 
   const renderFrame = (now: number): void => {
@@ -250,7 +274,10 @@ export function mountGame(container: HTMLElement, firstLevel = 0): Game {
       drawHud(interfaceBuffer, state, effects.log);
     } else {
       dimBuffer(buffer, 0.3);
-      if (phase === 'start') drawStartOverlay(interfaceBuffer, settings.precision, now / 1000);
+      if (phase === 'start') {
+        const choice = { count: progress.length, index: levelIndex, name: level.name };
+        drawStartOverlay(interfaceBuffer, settings.precision, choice, now / 1000);
+      }
       if (phase === 'paused') drawPauseOverlay(interfaceBuffer, settings.precision, now / 1000);
       if (phase === 'confirming') drawConfirmOverlay(interfaceBuffer, levelIndex, now / 1000);
       if (phase === 'dead') drawDeathOverlay(interfaceBuffer, state, now / 1000);

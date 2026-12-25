@@ -23,6 +23,8 @@ export interface InputHandlers {
   onToggleStats(): void;
   onChangePrecision(): void;
   onToggleSound(): void;
+  /** Touche 1, 2, 3… en comptant à partir de 0. */
+  onDigit(index: number): void;
   onRestart(): void;
 }
 
@@ -111,7 +113,10 @@ export function createInput(target: HTMLElement, handlers: InputHandlers): Input
       if (event.repeat) return;
       held.add(event.code);
       if (event.code === fireKey) hasFireRequest = true;
-      if (weaponKeys.includes(event.code)) weaponSlot = weaponKeys.indexOf(event.code);
+      if (weaponKeys.includes(event.code)) {
+        weaponSlot = weaponKeys.indexOf(event.code);
+        handlers.onDigit(weaponSlot);
+      }
       if (startKeys.includes(event.code)) handlers.onStart();
       if (event.code === statsKey) handlers.onToggleStats();
       if (event.code === precisionKey) handlers.onChangePrecision();

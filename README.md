@@ -53,6 +53,8 @@ Deux niveaux se jouent du début à la fin, et l'équipement passe de l'un à l'
 1. Les microservices dont personne n'avait besoin
 2. Le monolithe Java 8
 
+Un niveau débloqué le reste : le navigateur retient la progression et l'équipement, et l'écran d'accueil propose de reprendre.
+
 Suivra la cave de 1998 et son boss, un fichier Excel utilisé en production.
 
 Pendant le développement, `http://localhost:5173/?niveau=2` commence directement au niveau 2.

@@ -65,13 +65,27 @@ export function getPrecisionNotice(precision: Precision): string {
   return describePrecision(precision);
 }
 
-export function drawStartOverlay(buffer: CellBuffer, precision: Precision, time: number): void {
-  const { controls, pitch, prompt } = text.start;
+/** Niveau choisi sur l'écran d'accueil, parmi les niveaux débloqués. */
+export interface LevelChoice {
+  readonly index: number;
+  readonly count: number;
+  readonly name: string;
+}
+
+export function drawStartOverlay(
+  buffer: CellBuffer,
+  precision: Precision,
+  { count, index, name }: LevelChoice,
+  time: number,
+): void {
+  const { controls, describeChoice, pitch, prompt, resume } = text.start;
   let row = openPanel(buffer, 84, pixelFontHeight + pitch.length + controls.length + 13);
   drawBigTitle(buffer, row, text.title);
   row += pixelFontHeight + 2;
   for (const line of pitch) drawCenteredText(buffer, row++, line, 0.65);
-  drawPrompt(buffer, row + 2, prompt, time);
+  drawPrompt(buffer, row + 2, index === 0 ? prompt : resume, time);
+  // Avec un seul niveau débloqué, il n'y a rien à choisir.
+  if (count > 1) drawCenteredText(buffer, row + 3, describeChoice(index + 1, name, count), 0.75);
   drawBlock(buffer, row + 5, controls, 0.5);
   drawCenteredText(buffer, row + 6 + controls.length, describePrecision(precision), 0.5);
 }

@@ -11,6 +11,12 @@ function countDocs({ docs, outdatedDocs }: RunSummary): string {
   return `${docs} lue${docs > 1 ? 's' : ''}, dont ${outdatedDocs} périmée${outdatedDocs > 1 ? 's' : ''}`;
 }
 
+/** « 1 ou 2 », « 1, 2 ou 3 »… */
+function listChoices(count: number): string {
+  const numbers = Array.from({ length: count }, (_, index) => index + 1);
+  return `${numbers.slice(0, -1).join(', ')} ou ${count}`;
+}
+
 /** Tous les textes affichés par le jeu. */
 export const text = {
   title: 'STACKTRACE',
@@ -23,6 +29,9 @@ export const text = {
       'Priorité : basse. Échéance : hier. Assigné à : toi, le stagiaire.',
     ],
     prompt: 'Clique ou appuie sur Entrée pour cloner le dépôt',
+    resume: 'Clique ou appuie sur Entrée pour reprendre au dernier commit',
+    describeChoice: (level: number, name: string, count: number) =>
+      `Niveau ${level} : ${name} (${listChoices(count)} pour choisir)`,
     controls: [
       'Se déplacer   ZQSD, WASD ou flèches haut et bas',
       'Regarder      souris ou flèches gauche et droite',
@@ -74,7 +83,7 @@ export const text = {
     levels: [
       {
         subtitle: 'Merge request approuvée en 4 secondes. Personne ne l’a lue.',
-        next: 'Niveau suivant : le monolithe Java 8. En développement depuis 2009.',
+        next: 'Niveau 2 débloqué : le monolithe Java 8. En développement depuis 2009.',
         prompt: 'Clique ou appuie sur Entrée pour descendre d’un étage',
       },
       {
