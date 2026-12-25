@@ -6,6 +6,7 @@ import { createInput } from './core/input';
 import { audibleVolume, loadSettings, nextPrecision, saveSettings } from './core/settings';
 import { firstDayLoadout, packLoadout, recordCrash, type Loadout } from './game/loadout';
 import { loadProgress, saveProgress } from './game/progress';
+import { extendCareer } from './game/report';
 import { createGame, stepGame, takeEvents, type GameState } from './game/simulation';
 import { createCamera, createProjection } from './render/camera';
 import { dimBuffer, drawTintedBorder, readText, tints } from './render/cellBuffer';
@@ -22,6 +23,7 @@ import {
   drawConfirmOverlay,
   drawCrosshair,
   drawDeathOverlay,
+  drawEvaluationOverlay,
   drawFinishOverlay,
   drawHud,
   drawNotice,
@@ -289,7 +291,11 @@ export function mountGame(container: HTMLElement, firstLevel?: number): Game {
       if (phase === 'paused') drawPauseOverlay(interfaceBuffer, settings.precision, now / 1000);
       if (phase === 'confirming') drawConfirmOverlay(interfaceBuffer, levelIndex, now / 1000);
       if (phase === 'dead') drawDeathOverlay(interfaceBuffer, state, now / 1000);
-      if (phase === 'finished') drawFinishOverlay(interfaceBuffer, state, levelIndex, now / 1000);
+      if (phase === 'finished' && levelIndex < levels.length - 1) {
+        drawFinishOverlay(interfaceBuffer, state, levelIndex, now / 1000);
+      } else if (phase === 'finished') {
+        drawEvaluationOverlay(interfaceBuffer, extendCareer(state.career, state), now / 1000);
+      }
     }
     if (phase === 'playing' && now < notice.until) drawNotice(interfaceBuffer, notice.content);
     if (areStatsVisible) drawStats(interfaceBuffer, 1000 / smoothedInterval, frameMs, drawnCells);

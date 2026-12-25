@@ -3,7 +3,7 @@ import { balance } from '../config/balance';
 import { display } from '../config/display';
 import type { GameState } from '../game/simulation';
 import { findBoss } from '../game/enemies/bossState';
-import { summarizeRun } from '../game/report';
+import { profileIntern, summarizeRun, type Career } from '../game/report';
 import { text } from '../text/fr';
 import {
   clearArea,
@@ -137,6 +137,18 @@ export function drawFinishOverlay(buffer: CellBuffer, state: GameState, levelInd
   row += lines.length + 3;
   drawCenteredText(buffer, row, next, 0.5);
   drawPrompt(buffer, row + 2, prompt, time);
+}
+
+/** Fin du dernier niveau : le bilan de tout le stage. */
+export function drawEvaluationOverlay(buffer: CellBuffer, career: Career, time: number): void {
+  const { lines, prompt, subtitle, title } = text.evaluation;
+  const content = lines(career, profileIntern(career));
+  let row = openPanel(buffer, 84, pixelFontHeight + content.length + 10);
+  drawBigTitle(buffer, row, title);
+  row += pixelFontHeight + 1;
+  drawCenteredText(buffer, row, subtitle, 0.75);
+  drawBlock(buffer, row + 2, content, 0.65);
+  drawPrompt(buffer, row + content.length + 3, prompt, time);
 }
 
 /** Jauge de dix cases, avec son pourcentage. */
