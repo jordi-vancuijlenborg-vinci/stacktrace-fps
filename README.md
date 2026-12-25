@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Puis ouvre <http://localhost:5173>.
+Puis ouvre <http://localhost:5173>. Il faut un clavier et une souris : sur un téléphone, le jeu le dit et ne démarre pas.
 
 | Action | Commande |
 |---|---|
