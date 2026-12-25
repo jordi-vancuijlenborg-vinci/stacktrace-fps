@@ -21,7 +21,7 @@ import { pixelFontHeight, rasterizeText } from './pixelFont';
 function drawBigTitle(buffer: CellBuffer, row: number, content: string, tint: Tint = tints.gray): void {
   const lines = rasterizeText(content);
   const width = (lines[0]?.length ?? 0) * 2;
-  if (width + 4 > buffer.columns) {
+  if (width + 2 > buffer.columns) {
     drawCenteredText(buffer, row + 2, content, 1, tint);
     return;
   }
@@ -89,6 +89,25 @@ export function drawStartOverlay(
   if (count > 1) drawCenteredText(buffer, row + 3, describeChoice(index + 1, name, count), 0.75);
   drawBlock(buffer, row + 5, controls, 0.5);
   drawCenteredText(buffer, row + 6 + controls.length, describePrecision(precision), 0.5);
+}
+
+/** À la place de l'accueil, sur un appareil où le jeu n'est pas jouable. */
+export function drawTouchOnlyOverlay(buffer: CellBuffer): void {
+  const { lines, need, title } = text.touchOnly;
+  const lineHeight = pixelFontHeight + 1;
+  const messageHeight = lines.length + 6;
+  // Le titre d'un seul tenant occupe 78 colonnes : sur un écran étroit, il se coupe en deux.
+  const titles = buffer.columns >= 80 ? [title.join('')] : title;
+  const isBig = buffer.columns >= 40 && buffer.rows >= titles.length * lineHeight + messageHeight;
+  let row = openPanel(buffer, 84, (isBig ? titles.length * lineHeight : 1) + messageHeight);
+  if (isBig) {
+    for (const line of titles) {
+      drawBigTitle(buffer, row, line);
+      row += lineHeight;
+    }
+  } else drawCenteredText(buffer, row++, title.join(''));
+  drawCenteredText(buffer, row + 1, need);
+  lines.forEach((line, index) => drawCenteredText(buffer, row + 2 + index, line, 0.65));
 }
 
 export function drawPauseOverlay(buffer: CellBuffer, precision: Precision, time: number): void {

@@ -34,6 +34,8 @@ export const display = {
   defaultPrecision,
   /** Les textes gardent la même taille, quelle que soit la précision du décor. */
   interfaceColumns: 160,
+  /** Sur un téléphone, il n'y a qu'un message court : il s'affiche en grand. */
+  touchColumns: { portrait: 54, landscape: 100 },
   /** Rangées minimales par colonne : sur un écran très large, les cellules rétrécissent. */
   minRowsPerColumn: 0.31,
   minCellWidth: 4,

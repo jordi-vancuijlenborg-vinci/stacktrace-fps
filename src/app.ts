@@ -4,6 +4,7 @@ import { createSound } from './audio/sound';
 import { createFixedStepper } from './core/fixedStep';
 import { createInput } from './core/input';
 import { audibleVolume, loadSettings, nextPrecision, saveSettings } from './core/settings';
+import { watchTouchOnly } from './core/touchOnly';
 import { firstDayLoadout, packLoadout, recordCrash, type Loadout } from './game/loadout';
 import { loadProgress, saveProgress } from './game/progress';
 import { extendCareer } from './game/report';
@@ -30,6 +31,7 @@ import {
   drawPauseOverlay,
   drawStartOverlay,
   drawStats,
+  drawTouchOnlyOverlay,
   getPrecisionNotice,
 } from './render/overlay';
 import { renderScene } from './render/sceneRenderer';
@@ -99,11 +101,20 @@ export function mountGame(container: HTMLElement, firstLevel?: number): Game {
     });
     resetWorldRenderer();
   };
+  const touchOnly = watchTouchOnly(() => {
+    resizeInterface();
+    refreshSoundControl();
+  });
+  /** Sans souris ni clavier, l'accueil demande un ordinateur, et toucher l'écran ne lance rien. */
+  const needsComputer = (): boolean => phase === 'start' && touchOnly.isActive;
   const resizeInterface = (): void => {
+    const { clientHeight, clientWidth } = container;
+    const { landscape, portrait } = display.touchColumns;
+    const touchColumns = clientWidth > clientHeight ? landscape : portrait;
     interfaceScreen = createScreen(interfaceCanvas, {
-      cssWidth: container.clientWidth,
-      cssHeight: container.clientHeight,
-      targetColumns: display.interfaceColumns,
+      cssWidth: clientWidth,
+      cssHeight: clientHeight,
+      targetColumns: needsComputer() ? touchColumns : display.interfaceColumns,
       font: display.interfaceFont,
       isTransparent: true,
     });
@@ -119,11 +130,16 @@ export function mountGame(container: HTMLElement, firstLevel?: number): Game {
     if (!isDisposed) resizeInterface();
   }, () => undefined);
 
+  /** Pendant la partie, la souris est capturée : le réglage ne serait pas cliquable. */
+  const refreshSoundControl = (): void => {
+    soundControl.setHidden(phase === 'playing' || phase === 'confirming' || needsComputer());
+  };
   const setPhase = (next: Phase): void => {
+    const neededComputer = needsComputer();
     phase = next;
     phaseStartedAt = performance.now();
-    // Pendant la partie, la souris est capturée : le réglage ne serait pas cliquable.
-    soundControl.setHidden(next === 'playing' || next === 'confirming');
+    if (neededComputer) resizeInterface();
+    refreshSoundControl();
     input.releaseAll();
     stepper.reset();
   };
@@ -189,9 +205,12 @@ export function mountGame(container: HTMLElement, firstLevel?: number): Game {
       sound.playPreview();
     },
   });
+  refreshSoundControl();
 
   const input = createInput(worldCanvas, {
-    onStart() {
+    onStart(source) {
+      // Une tablette peut avoir un vrai clavier : la touche Entrée, elle, lance toujours la partie.
+      if (source === 'click' && needsComputer()) return;
       const isOver = phase === 'dead' || phase === 'finished';
       // Évite de relancer par accident quand la partie se termine en plein tir.
       if (isOver && performance.now() - phaseStartedAt < display.deathDelayMs) return;
@@ -284,7 +303,8 @@ export function mountGame(container: HTMLElement, firstLevel?: number): Game {
       drawHud(interfaceBuffer, state, effects);
     } else {
       dimBuffer(buffer, 0.3);
-      if (phase === 'start') {
+      if (needsComputer()) drawTouchOnlyOverlay(interfaceBuffer);
+      else if (phase === 'start') {
         const choice = { count: progress.length, index: levelIndex, name: level.name };
         drawStartOverlay(interfaceBuffer, settings.precision, choice, now / 1000);
       }
@@ -324,6 +344,7 @@ export function mountGame(container: HTMLElement, firstLevel?: number): Game {
       cancelAnimationFrame(animationFrame);
       resizeObserver.disconnect();
       input.dispose();
+      touchOnly.dispose();
       sound.dispose();
       worldCanvas.remove();
       interfaceCanvas.remove();

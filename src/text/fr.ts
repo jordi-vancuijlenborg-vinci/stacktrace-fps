@@ -52,6 +52,12 @@ export const text = {
       'Réglages      P : précision, M : son, R : recommencer',
     ],
   },
+  /** Écran d'accueil d'un appareil sans souris. Lignes courtes : elles tiennent sur un téléphone. */
+  touchOnly: {
+    title: ['STACK', 'TRACE'],
+    need: 'Il faut un clavier et une souris.',
+    lines: ['Reviens depuis un ordinateur.', 'Le bug, lui, t’attendra.'],
+  },
   pause: {
     title: 'PAUSE',
     lines: ['Point d’arrêt atteint. Le bug, lui, continue.'],
