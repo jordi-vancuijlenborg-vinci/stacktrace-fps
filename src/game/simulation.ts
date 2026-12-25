@@ -6,6 +6,7 @@ import { createEnemy } from './enemies/enemy';
 import type { Enemy } from './enemies/types';
 import type { GameEvent, Killer } from './events';
 import { firstDayLoadout, type Loadout } from './loadout';
+import type { Career } from './report';
 import { stepPickups, type Pickup } from './pickups';
 import { stepRevert, type RevertWave } from './revert';
 import { createPlayer, stepPlayer, type Player } from './player';
@@ -34,6 +35,8 @@ export interface GameState {
   readonly player: Player;
   readonly flow: FlowField;
   readonly stats: GameStats;
+  /** Statistiques des niveaux précédents. */
+  readonly career: Readonly<Career>;
   enemies: Enemy[];
   nextEnemyId: number;
   pickups: Pickup[];
@@ -88,6 +91,7 @@ export function createGame(source: Level, loadout: Loadout = firstDayLoadout): G
       reverts: 0,
       reverted: 0,
     },
+    career: loadout.career,
     enemies: level.spawns.map(({ kind, position, twin }, id) => createEnemy(id, kind, position, twin)),
     nextEnemyId: level.spawns.length,
     pickups: level.pickups.map((pickup, id) => ({ ...pickup, id })),

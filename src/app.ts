@@ -4,7 +4,7 @@ import { createSound } from './audio/sound';
 import { createFixedStepper } from './core/fixedStep';
 import { createInput } from './core/input';
 import { audibleVolume, loadSettings, nextPrecision, saveSettings } from './core/settings';
-import { firstDayLoadout, packLoadout, type Loadout } from './game/loadout';
+import { firstDayLoadout, packLoadout, recordCrash, type Loadout } from './game/loadout';
 import { loadProgress, saveProgress } from './game/progress';
 import { createGame, stepGame, takeEvents, type GameState } from './game/simulation';
 import { createCamera, createProjection } from './render/camera';
@@ -128,12 +128,20 @@ export function mountGame(container: HTMLElement, firstLevel?: number): Game {
   const announceLevel = (): void => {
     showNotice(text.level.announce(levelIndex + 1, level.name), display.levelNoticeMs);
   };
-  /** Reprend au début du niveau en cours. */
-  const restart = (): void => {
+  const startLevel = (): void => {
     state = createGame(level, loadout);
     effects = createEffects();
     setPhase('playing');
     announceLevel();
+  };
+  /** Reprend au début du niveau en cours. L'échec reste au dossier. */
+  const restart = (): void => {
+    loadout = recordCrash(loadout);
+    if (levelIndex < progress.length) {
+      progress[levelIndex] = loadout;
+      saveProgress(progress);
+    }
+    startLevel();
   };
   const loadLevel = (index: number, startLoadout: Loadout): void => {
     levelIndex = index;
@@ -153,7 +161,7 @@ export function mountGame(container: HTMLElement, firstLevel?: number): Game {
   const goToNextLevel = (): void => {
     if (levelIndex === levels.length - 1) loadLevel(0, firstDayLoadout);
     else loadLevel(levelIndex + 1, packLoadout(state));
-    restart();
+    startLevel();
   };
   const pause = (): void => {
     if (phase === 'playing' || phase === 'confirming') setPhase('paused');
