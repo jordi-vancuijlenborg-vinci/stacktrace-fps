@@ -25,6 +25,7 @@ export interface LevelSource {
    * `>` `<` `^` `v` départ du joueur et direction, lettre majuscule : panneau,
    * `n` NullPointerException, `s` StackOverflowError, `m` MemoryLeak,
    * `c` ConcurrentModificationException et `d` sa seconde position, dans l'ordre de lecture,
+   * `x` le boss,
    * `+` soin, `p` documentation périmée, `j` documentation à jour, `w` fusil, `*` munitions,
    * `g` git revert, `e` étoile,
    * `%` mur piégé, `@` sortie.
@@ -79,6 +80,7 @@ const enemySymbols: Readonly<Record<string, EnemyKind>> = {
   s: 'stackOverflow',
   m: 'memoryLeak',
   c: 'concurrentModification',
+  x: 'budget',
 };
 const twinSymbol = 'd';
 const pickupSymbols: Readonly<Record<string, PickupKind>> = {

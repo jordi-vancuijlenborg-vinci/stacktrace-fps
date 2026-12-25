@@ -279,7 +279,7 @@ export function mountGame(container: HTMLElement, firstLevel?: number): Game {
         effects,
       );
       drawCrosshair(interfaceBuffer);
-      drawHud(interfaceBuffer, state, effects.log);
+      drawHud(interfaceBuffer, state, effects);
     } else {
       dimBuffer(buffer, 0.3);
       if (phase === 'start') {

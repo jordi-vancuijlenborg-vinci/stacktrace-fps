@@ -8,6 +8,7 @@ import type { GameEvent, Killer } from './events';
 import { firstDayLoadout, type Loadout } from './loadout';
 import type { Career } from './report';
 import { stepPickups, type Pickup } from './pickups';
+import { stepProjectiles, type Projectile } from './projectiles';
 import { stepRevert, type RevertWave } from './revert';
 import { createPlayer, stepPlayer, type Player } from './player';
 import { stepStar } from './star';
@@ -39,6 +40,8 @@ export interface GameState {
   readonly career: Readonly<Career>;
   enemies: Enemy[];
   nextEnemyId: number;
+  projectiles: Projectile[];
+  nextProjectileId: number;
   pickups: Pickup[];
   nextPickupId: number;
   /** Avancement vers le prochain soin lâché par un bug, de 0 à 1. */
@@ -94,6 +97,8 @@ export function createGame(source: Level, loadout: Loadout = firstDayLoadout): G
     career: loadout.career,
     enemies: level.spawns.map(({ kind, position, twin }, id) => createEnemy(id, kind, position, twin)),
     nextEnemyId: level.spawns.length,
+    projectiles: [],
+    nextProjectileId: 0,
     pickups: level.pickups.map((pickup, id) => ({ ...pickup, id })),
     nextPickupId: level.pickups.length,
     dropProgress: 0,
@@ -127,6 +132,7 @@ export function stepGame(state: GameState, controls: Controls, seconds: number):
   stepWeapon(state, controls, seconds);
   stepRevert(state, seconds);
   stepEnemies(state, seconds);
+  stepProjectiles(state, seconds);
   if (state.killer === null) stepPickups(state);
 }
 

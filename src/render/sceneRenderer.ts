@@ -2,6 +2,7 @@ import { display } from '../config/display';
 import { clamp, lerp } from '../core/math';
 import { enemySize } from '../game/enemies/enemy';
 import { nullPointerVisibility } from '../game/enemies/nullPointer';
+import type { ProjectileKind } from '../game/projectiles';
 import type { GameState } from '../game/simulation';
 import type { WeaponKind } from '../game/weapons';
 import { createProjection, getStride, projectPoint, type Camera, type Projection } from './camera';
@@ -9,6 +10,7 @@ import { tints, type CellBuffer, type Tint } from './cellBuffer';
 import { drawParticles, type Effects } from './effects';
 import { rainbowTint } from './palette';
 import { blitSprite } from './sprites/blitSprite';
+import { createErrorModel } from './sprites/budgetModel';
 import { createEnemyModels } from './sprites/enemyModels';
 import { createItemModels } from './sprites/itemModels';
 import type { SpriteFrame } from './sprites/painter';
@@ -23,6 +25,11 @@ const weapons: Readonly<Record<WeaponKind, WeaponModel>> = {
   consoleLog: createWeaponModel(),
   tryCatch: createShotgunModel(),
   gitRevert: createRevertModel(),
+};
+const errors: Readonly<Record<ProjectileKind, SpriteFrame>> = {
+  ref: createErrorModel('#REF!'),
+  div: createErrorModel('#DIV/0!'),
+  na: createErrorModel('#N/A'),
 };
 const attackSeconds = 0.22;
 const hurtSeconds = 0.07;
@@ -101,7 +108,7 @@ function collectSprites(
     const y = lerp(enemy.previousPosition.y, enemy.position.y, blend);
     const isHidden = enemy.kind === 'nullPointer' && !isFlashing;
     const visibility = isHidden ? nullPointerVisibility(projectPoint(projection, x, y, 0).depth) : 1;
-    add(x, y, { frame, size, isFlashing, visibility });
+    add(x, y, { frame, size, isFlashing, visibility, glow: enemy.boss === null ? spriteGlow : 1 });
     // L'autre position de l'exception concurrente apparaît comme un reflet instable.
     if (enemy.twin !== null) add(enemy.twin.x, enemy.twin.y, { frame, size, visibility: 0.28 });
   }
@@ -113,6 +120,11 @@ function collectSprites(
       dissolve: progress,
       seed: 1,
     });
+  }
+  for (const { kind, position, previousPosition } of state.projectiles) {
+    const x = lerp(previousPosition.x, position.x, blend);
+    const y = lerp(previousPosition.y, position.y, blend);
+    add(x, y, { frame: errors[kind], size: display.projectiles.size, elevation: display.projectiles.elevation, glow: 1 });
   }
   const { elevation, hover, sizes, turnsPerSecond } = display.pickups;
   for (const { id, kind, position } of state.pickups) {

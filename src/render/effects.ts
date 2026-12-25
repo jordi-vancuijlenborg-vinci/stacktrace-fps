@@ -64,6 +64,8 @@ export interface Effects {
   labels: Label[];
   remains: Remains[];
   log: LogLine[];
+  /** Annonce au centre de l'écran, ou null. */
+  banner: { readonly lines: readonly string[]; readonly tint: Tint; age: number } | null;
 }
 
 const { effects: tuning } = display;
@@ -86,6 +88,7 @@ export function createEffects(): Effects {
     labels: [],
     remains: [],
     log: [],
+    banner: null,
   };
 }
 
@@ -125,6 +128,10 @@ function addLog(effects: Effects, content: string, tint: Tint = tints.gray): voi
   if (effects.log.length > tuning.maxLogLines) effects.log.shift();
 }
 
+function announce(effects: Effects, lines: readonly string[], tint: Tint = tints.gray): void {
+  effects.banner = { lines, tint, age: 0 };
+}
+
 /** Un seul texte par tir, même quand plusieurs projectiles touchent. */
 function addLabel(effects: Effects, position: Vector, height: number): void {
   if (effects.labels.some((label) => label.age === 0)) return;
@@ -162,7 +169,11 @@ export function handleEvent(effects: Effects, event: GameEvent, viewer: Vector):
       effects.recoil = 1;
       effects.flash = 1;
       effects.shake = tuning.shake.revert;
-      addLog(effects, text.log.revertStarted(event.count));
+      if (event.count > 0) addLog(effects, text.log.revertStarted(event.count));
+      break;
+    case 'revertResisted':
+      burst(effects, event.position, 0.7, 50, 2.4, tints.red);
+      addLog(effects, text.log.revertResisted, tints.red);
       break;
     case 'revertRefused':
       addLog(effects, text.log.revertRefused);
@@ -195,6 +206,7 @@ export function handleEvent(effects: Effects, event: GameEvent, viewer: Vector):
       break;
     case 'enemyAwake':
       addLog(effects, text.log.thrown(text.enemies[event.kind]), tints.red);
+      if (event.kind === 'budget') announce(effects, text.boss.opened, tints.red);
       break;
     case 'playerHurt':
       effects.hurt = Math.min(1, effects.hurt + 0.35 + event.damage / 40);
@@ -231,6 +243,24 @@ export function handleEvent(effects: Effects, event: GameEvent, viewer: Vector):
       effects.isRainbow = false;
       addLog(effects, text.log.starEnded, tints.gold);
       break;
+    case 'projectileBurst':
+      burst(effects, event.position, 0.4, 8, 1.4, tints.red);
+      break;
+    case 'bossPhase':
+      burst(effects, event.position, 0.7, 90, 3.2, tints.red);
+      effects.shake = Math.max(effects.shake, tuning.shake.bossPhase);
+      announce(effects, [text.boss.saved(text.boss.names[event.phase] ?? '')], tints.red);
+      break;
+    case 'bossDied':
+      for (const height of [0.3, 0.7, 1.1]) burst(effects, event.position, height, 90, 3.6, tints.red);
+      effects.shake = tuning.shake.bossDeath;
+      announce(effects, text.boss.closed);
+      break;
+    case 'exitDenied':
+      addLog(effects, text.log.exitDenied, tints.red);
+      break;
+    case 'projectileFired':
+    case 'bossBeat':
     case 'starBeat':
     case 'levelFinished':
       break;
@@ -257,6 +287,10 @@ export function stepEffects(effects: Effects, seconds: number): void {
       particle.velocity.x *= 0.6;
       particle.velocity.y *= 0.6;
     }
+  }
+  if (effects.banner !== null) {
+    effects.banner.age += seconds;
+    if (effects.banner.age > tuning.bannerSeconds) effects.banner = null;
   }
   for (const item of [...effects.labels, ...effects.remains, ...effects.log]) item.age += seconds;
   effects.particles = effects.particles.filter((particle) => particle.age < particle.life);

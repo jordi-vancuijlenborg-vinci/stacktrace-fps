@@ -89,7 +89,11 @@ export function countTowardDrop(state: GameState, enemy: Enemy): void {
   // La tolérance compense les arrondis : dix fois 0,1 doit bien faire 1.
   if (state.dropProgress < 1 - 1e-9) return;
   state.dropProgress -= 1;
-  state.pickups.push({ id: state.nextPickupId, kind: 'health', position: { ...enemy.position } });
+  dropPickup(state, 'health', enemy.position);
+}
+
+export function dropPickup(state: GameState, kind: 'health' | 'ammo', position: Vector): void {
+  state.pickups.push({ id: state.nextPickupId, kind, position: { ...position } });
   state.nextPickupId += 1;
-  state.events.push({ type: 'pickupDropped', position: { ...enemy.position } });
+  state.events.push({ type: 'pickupDropped', position: { ...position } });
 }

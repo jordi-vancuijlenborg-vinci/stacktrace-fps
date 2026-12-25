@@ -1,6 +1,7 @@
 import { balance } from '../config/balance';
 import { findWallsWithin } from '../world/collision';
 import { damagePlayer } from './damage';
+import { findBoss } from './enemies/bossState';
 import { wakeEnemy } from './enemies/enemy';
 import type { GameState } from './simulation';
 import { hasStar } from './star';
@@ -28,11 +29,22 @@ export function stepWalls(state: GameState, seconds: number): void {
     if (wall.kind === 'door' && gap <= doors.reach) approachDoor(state, wall.cell);
     if (wall.kind === 'trap' && gap <= traps.reach) touchTrap(state, wall.nearest);
     if (wall.kind === 'exit' && gap <= exit.reach && state.killer === null) {
+      if (findBoss(state) !== null) {
+        refuseExit(state);
+        continue;
+      }
       state.isFinished = true;
       state.events.push({ type: 'levelFinished' });
       return;
     }
   }
+}
+
+/** Tant que le budget n'est pas clos, personne ne part. */
+function refuseExit(state: GameState): void {
+  if (state.denialCooldown > 0) return;
+  state.denialCooldown = doors.denialInterval;
+  state.events.push({ type: 'exitDenied' });
 }
 
 function approachDoor(state: GameState, cell: number): void {

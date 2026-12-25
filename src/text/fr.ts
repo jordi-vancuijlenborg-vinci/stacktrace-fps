@@ -103,6 +103,13 @@ export const text = {
       `Murs touchés    ${summary.trapsTouched === 0 ? 'aucun, tu sais lire' : `${summary.trapsTouched}. C’était écrit dessus.`}`,
     ],
   },
+  boss: {
+    /** Un nom par version, dans l'ordre. */
+    names: ['budget_FINAL_v7(2).xlsx', 'budget_FINAL_v7(3).xlsx', 'budget_FINAL_v8_DEF.xlsx'],
+    opened: ['Fichier déjà ouvert par un autre utilisateur.', 'Il est ouvert depuis 1998.'],
+    saved: (name: string) => `Enregistré sous ${name}`,
+    closed: ['Le fichier est endommagé et ne peut pas être réparé.', 'Personne ne s’en servait. La sortie est ouverte.'],
+  },
   cleared: ['Aucun bug connu. Ne dis surtout pas ça à voix haute.', 'La sortie n’a pas été testée, mais elle existe.'],
   star: {
     gauge: 'ÉTOILE',
@@ -131,6 +138,7 @@ export const text = {
     stackOverflow: 'StackOverflowError',
     memoryLeak: 'MemoryLeak',
     concurrentModification: 'ConcurrentModificationException',
+    budget: 'budget_FINAL_v7(2).xlsx',
   },
   trapError: 'IllegalAccessError: // ne pas toucher',
   log: {
@@ -151,6 +159,8 @@ export const text = {
     ammoEmpty: '[catch]   plus aucun bloc try. Retour au console.log.',
     revertStarted: (count: number) =>
       `[git]     ${count} bug${count > 1 ? 's' : ''} annulé${count > 1 ? 's' : ''}. L'auteur n'a pas été prévenu.`,
+    revertResisted: "[git]     conflit de fusion : le budget n'a perdu que des plumes",
+    exitDenied: '[rh]      budget non clôturé : personne ne sort',
     revertRefused: '[git]     nothing to commit, working tree clean',
     doorOpened: (lock: string) => `[ssh]     connecté à ${lock.toLowerCase()}`,
     doorDenied: (lock: string) => `[ssh]     ${lock.toLowerCase()} : Permission denied (publickey)`,

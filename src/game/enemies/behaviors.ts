@@ -1,3 +1,4 @@
+import { budget } from './budget';
 import { concurrentModification } from './concurrentModification';
 import { memoryLeak } from './memoryLeak';
 import { nullPointer } from './nullPointer';
@@ -9,4 +10,5 @@ export const enemyBehaviors: Readonly<Record<EnemyKind, EnemyBehavior>> = {
   stackOverflow,
   memoryLeak,
   concurrentModification,
+  budget,
 };

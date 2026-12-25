@@ -44,6 +44,7 @@ const letters: Readonly<Record<string, string>> = {
   '/': '001/001/010/100/100',
   '>': '100/010/001/010/100',
   _: '000/000/000/000/111',
+  '#': '01010/11111/01010/11111/01010',
 };
 
 export const pixelFontHeight = 5;

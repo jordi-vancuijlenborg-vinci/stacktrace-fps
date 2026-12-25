@@ -56,6 +56,11 @@ const starPattern = [0, 1, 2, 3, 2, 1, 2, 3, 0, 2, 3, 2, 1, 3, 2, 1] as const;
 /** Volume d'un tir automatique : la musique doit rester audible. */
 const automaticVolume = 0.45;
 
+/** Ligne de basse du boss, en demi-tons au-dessus d'un la très grave. */
+const bossBass = [0, 0, 3, 0, 5, 0, 3, 2, 0, 0, 3, 0, 6, 5, 3, -2] as const;
+/** Un modem qui se connecte, ou presque. */
+const modemTones = [1200, 2400, 1800, 2100, 1200, 980, 2250, 1650] as const;
+
 /** L'oreille perçoit le volume de façon non linéaire : le carré rend le curseur régulier. */
 function gainFor(volume: number): number {
   return loudest * (volume / 100) ** 2;
@@ -220,6 +225,8 @@ export function createSound(initialVolume: number): Sound {
           playTone(output, { type: 'sawtooth', from: 55, to: 120, seconds: 0.5, volume: 0.4 });
           break;
         case 'doorDenied':
+        case 'exitDenied':
+        case 'revertResisted':
           for (const delay of [0, 0.14]) {
             playTone(output, { type: 'square', from: 140, to: 132, seconds: 0.1, volume: 0.45, delay });
           }
@@ -241,6 +248,40 @@ export function createSound(initialVolume: number): Sound {
           }
           break;
         }
+        case 'bossBeat': {
+          const semitones = (bossBass[event.beat % bossBass.length] ?? 0) + event.phase * 2;
+          const from = 55 * 2 ** (semitones / 12);
+          playTone(master, { type: 'sawtooth', from, to: from, seconds: 0.14, volume: 0.42 });
+          if (event.beat % 4 === 0) playTone(master, { type: 'sine', from: 130, to: 38, seconds: 0.16, volume: 0.8 });
+          if (event.beat % 4 === 2) {
+            playNoise(master, { filter: 'highpass', from: 5200, to: 7000, seconds: 0.05, volume: 0.25 });
+          }
+          break;
+        }
+        case 'projectileFired':
+          if (event.kind === 'na') {
+            playTone(output, { type: 'square', from: 980, to: 520, seconds: 0.05, volume: 0.3 });
+            break;
+          }
+          playTone(output, { type: 'square', from: event.kind === 'ref' ? 720 : 360, to: 150, seconds: 0.2, volume: 0.5 });
+          playNoise(output, { filter: 'bandpass', from: 1800, to: 600, seconds: 0.14, volume: 0.5 });
+          break;
+        case 'projectileBurst':
+          playNoise(output, { filter: 'highpass', from: 1800, to: 3600, seconds: 0.07, volume: 0.35 });
+          break;
+        case 'bossPhase':
+          modemTones.forEach((from, index) => {
+            playTone(output, { type: 'sawtooth', from, to: from * 1.02, seconds: 0.1, volume: 0.3, delay: index * 0.11 });
+          });
+          playNoise(output, { filter: 'bandpass', from: 1500, to: 2600, seconds: 0.9, volume: 0.6, delay: 0.3 });
+          break;
+        case 'bossDied':
+          playNoise(master, { filter: 'lowpass', from: 6000, to: 50, seconds: 2.2, volume: 1 });
+          playTone(master, { type: 'sawtooth', from: 440, to: 24, seconds: 2, volume: 0.6 });
+          [523, 659, 784, 1047].forEach((from, index) => {
+            playTone(master ?? output, { type: 'triangle', from, to: from, seconds: 0.4, volume: 0.5, delay: 1.6 + index * 0.14 });
+          });
+          break;
         case 'starEnded':
           [784, 587, 392, 196].forEach((from, index) => {
             playTone(output, { type: 'square', from, to: from * 0.94, seconds: 0.16, volume: 0.3, delay: index * 0.1 });

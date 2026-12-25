@@ -1,4 +1,5 @@
 import type { EnemyKind } from '../../game/enemies/types';
+import { createBudgetModel } from './budgetModel';
 import { createPainter, materials, type Painter, type SpriteFrame } from './painter';
 
 export interface EnemyModel {
@@ -182,7 +183,7 @@ const drawConcurrentModification: Drawing = (painter, phase, bite) => {
   painter.warp((x, y) => (Math.abs(x) < 0.03 ? null : { x: x - Math.sign(x) * 0.03, y: y + Math.sign(x) * drift }));
 };
 
-const drawings: Readonly<Record<EnemyKind, Drawing>> = {
+const drawings: Readonly<Record<Exclude<EnemyKind, 'budget'>, Drawing>> = {
   nullPointer: drawNullPointer,
   stackOverflow: drawStackOverflow,
   memoryLeak: drawMemoryLeak,
@@ -207,5 +208,6 @@ export function createEnemyModels(): Readonly<Record<EnemyKind, EnemyModel>> {
     stackOverflow: createModel(drawings.stackOverflow),
     memoryLeak: createModel(drawings.memoryLeak),
     concurrentModification: createModel(drawings.concurrentModification),
+    budget: createBudgetModel(),
   };
 }
