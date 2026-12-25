@@ -11,6 +11,7 @@ import { dimBuffer, drawTintedBorder, readText, tints } from './render/cellBuffe
 import {
   createEffects,
   drawLabels,
+  drawStarBorder,
   handleEvent,
   shakeCamera,
   stepEffects,
@@ -234,6 +235,7 @@ export function mountGame(container: HTMLElement, firstLevel = 0): Game {
     const steady = createCamera(state.player, blend, isStill);
     const camera = isStill ? steady : shakeCamera(steady, effects, now / 1000);
     renderScene(buffer, cellAspect, worldRenderer, state, effects, camera, blend);
+    drawStarBorder(buffer, state.starTime, isStill);
     drawTintedBorder(buffer, effects.heal * 0.7, tints.green);
     drawTintedBorder(buffer, effects.hurt, tints.red);
 

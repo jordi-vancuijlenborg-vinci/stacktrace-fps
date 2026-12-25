@@ -8,7 +8,7 @@ export type Killer = EnemyKind | 'trap';
 
 /** Ce qui vient de se passer dans la simulation. Le rendu et le son s'en servent, sans jamais la modifier. */
 export type GameEvent =
-  | { type: 'shotFired'; weapon: GunKind }
+  | { type: 'shotFired'; weapon: GunKind; isAutomatic: boolean }
   | { type: 'weaponChanged'; weapon: WeaponKind }
   | { type: 'ammoEmpty' }
   | { type: 'revertStarted'; count: number }
@@ -26,4 +26,6 @@ export type GameEvent =
   | { type: 'doorOpened'; lock: string; position: Vector }
   | { type: 'doorDenied'; lock: string; position: Vector }
   | { type: 'trapTouched'; position: Vector }
+  | { type: 'starBeat'; beat: number; isEnding: boolean }
+  | { type: 'starEnded' }
   | { type: 'levelFinished' };

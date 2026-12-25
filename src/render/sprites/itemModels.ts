@@ -1,5 +1,5 @@
 import type { PickupKind } from '../../game/pickups';
-import { createPainter, materials, type SpriteFrame } from './painter';
+import { createPainter, materials, type Material, type SpriteFrame } from './painter';
 import { createHealthModel } from './pickupModels';
 
 const frameSize = 64;
@@ -18,6 +18,8 @@ interface Drawing {
   /** Largeur d'un pixel du dessin, dans une image large de 2. */
   readonly pixel: number;
   readonly thickness: number;
+  /** Blanc par défaut. Un corps prend la teinte donnée à l'affichage. */
+  readonly material?: Material;
 }
 
 const doc: Drawing = {
@@ -124,8 +126,30 @@ const gitRevert: Drawing = {
   ],
 };
 
+/** Étoile à facettes : chaque branche a une moitié claire et une moitié sombre. */
+function drawStar(): Drawing {
+  const size = 45;
+  const inner = 0.45;
+  const sector = Math.PI / 5;
+  const rows = Array.from({ length: size }, (_, row) =>
+    Array.from({ length: size }, (_, column) => {
+      const x = ((column + 0.5) / size) * 2 - 1;
+      const y = ((row + 0.5) / size) * 2 - 1;
+      // Angle depuis la branche du haut, dans le sens des aiguilles d'une montre.
+      const angle = (Math.atan2(x, -y) + Math.PI * 2) % (Math.PI * 2);
+      const half = Math.floor(angle / sector);
+      const fromTip = half % 2 === 0 ? angle - half * sector : (half + 1) * sector - angle;
+      // Distance du bord dans cette direction : le segment va de la pointe au creux.
+      const edge = (inner * Math.sin(sector)) / (Math.sin(fromTip) * (1 - inner * Math.cos(sector)) + inner * Math.sin(sector) * Math.cos(fromTip));
+      if (Math.hypot(x, y) > edge) return '.';
+      return half % 2 === 0 ? '+' : '#';
+    }).join(''),
+  );
+  return { pixel: 2 / size, thickness: 0.13, material: materials.body, rows };
+}
+
 /** Donne de l'épaisseur à un dessin, vu sous un angle donné autour de la verticale. */
-function createFrame({ pixel, rows, thickness }: Drawing, angle: number): SpriteFrame {
+function createFrame({ material = materials.white, pixel, rows, thickness }: Drawing, angle: number): SpriteFrame {
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   const width = rows[0]?.length ?? 0;
@@ -143,7 +167,7 @@ function createFrame({ pixel, rows, thickness }: Drawing, angle: number): Sprite
       const tone = tones[row[Math.floor((x * cos - depth * sin) / pixel + width / 2)] ?? '.'];
       if (tone === undefined) continue;
       // Entré par la face avant, le regard voit le dessin. Sinon il voit la tranche.
-      return { tone: wasInside ? sideLight : tone * frontLight, material: materials.white };
+      return { tone: wasInside ? sideLight : tone * frontLight, material };
     }
     return null;
   });
@@ -170,6 +194,7 @@ export function createItemModels(): Readonly<Record<PickupKind, ItemModel>> {
     tryCatch: { frames: createSpinningModel(tryCatch), turns: 1 },
     ammo: { frames: createSpinningModel(ammo), turns: 1 },
     gitRevert: { frames: createSpinningModel(gitRevert), turns: 1 },
+    star: { frames: createSpinningModel(drawStar()), turns: 1 },
     key: { frames: createSpinningModel(key), turns: 1 },
   };
 }

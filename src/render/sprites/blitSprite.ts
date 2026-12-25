@@ -8,8 +8,10 @@ export interface SpritePlacement {
   bottomRow: number;
   columns: number;
   rows: number;
-  /** Couleur du corps. Les parties blanches restent grises. */
+  /** Couleur du corps. Les parties blanches n'en dépendent pas. */
   tint: Tint;
+  /** Couleur des parties blanches, selon la cellule. Grises par défaut. */
+  paint?: (column: number, row: number) => Tint;
   /** Lumière reçue, de 0 à 1. */
   light: number;
   /** Masquage par les murs. Absent pour l'arme, toujours au premier plan. */
@@ -25,7 +27,7 @@ export interface SpritePlacement {
 }
 
 export function blitSprite(buffer: CellBuffer, sprite: SpriteFrame, placement: SpritePlacement): void {
-  const { dissolve = 0, isFlashing = false, light, occlusion, seed = 0, visibility = 1 } = placement;
+  const { dissolve = 0, isFlashing = false, light, occlusion, paint, seed = 0, visibility = 1 } = placement;
   if (placement.columns < 1 || placement.rows < 1) return;
   let frame = sprite;
   while (frame.smaller !== null && frame.size > placement.columns * 1.5) frame = frame.smaller;
@@ -53,7 +55,7 @@ export function blitSprite(buffer: CellBuffer, sprite: SpriteFrame, placement: S
       buffer.cells[row * buffer.columns + column] = packCell(
         glyph,
         (0.3 + 0.7 * tone) * light * (0.4 + 0.6 * visibility),
-        isBody ? placement.tint : tints.gray,
+        isBody ? placement.tint : (paint?.(column, row) ?? tints.gray),
       );
     }
   }

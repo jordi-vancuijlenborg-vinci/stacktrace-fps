@@ -7,6 +7,7 @@ import type { WeaponKind } from '../game/weapons';
 import { createProjection, getStride, projectPoint, type Camera, type Projection } from './camera';
 import { tints, type CellBuffer, type Tint } from './cellBuffer';
 import { drawParticles, type Effects } from './effects';
+import { rainbowTint } from './palette';
 import { blitSprite } from './sprites/blitSprite';
 import { createEnemyModels } from './sprites/enemyModels';
 import { createItemModels } from './sprites/itemModels';
@@ -25,6 +26,8 @@ const weapons: Readonly<Record<WeaponKind, WeaponModel>> = {
 };
 const attackSeconds = 0.22;
 const hurtSeconds = 0.07;
+/** Avec l'étoile, les tirs se suivent de si près que les bugs resteraient blancs. */
+const starHurtSeconds = 0.025;
 /** Bugs et soins luisent un peu : on doit toujours pouvoir les distinguer du décor. */
 const spriteGlow = 0.72;
 /** Les objets gris n'ont pas de couleur pour se signaler : ils brillent davantage. */
@@ -74,6 +77,7 @@ function collectSprites(
 ): VisibleSprite[] {
   const sprites: VisibleSprite[] = [];
   const shimmer = Math.floor(state.time * 14);
+  const flashSeconds = state.starTime > 0 ? starHurtSeconds : hurtSeconds;
   const add = (
     x: number,
     y: number,
@@ -91,7 +95,7 @@ function collectSprites(
     const step = Math.floor(enemy.age * pace + enemy.id * 1.7) % model.walk.length;
     const isAttacking = enemy.sinceAttack < attackSeconds;
     const frame = isAttacking ? model.attack : (model.walk[step] ?? model.attack);
-    const isFlashing = enemy.sinceHurt < hurtSeconds;
+    const isFlashing = enemy.sinceHurt < flashSeconds;
     const size = enemySize(enemy) * (isAttacking ? 1.12 : 1);
     const x = lerp(enemy.previousPosition.x, enemy.position.x, blend);
     const y = lerp(enemy.previousPosition.y, enemy.position.y, blend);
@@ -120,7 +124,7 @@ function collectSprites(
       frame,
       size: sizes[kind],
       elevation: elevation + Math.sin(state.time * 2.4 + id) * hover,
-      tint: tints.green,
+      tint: kind === 'star' ? tints.gold : tints.green,
       glow: kind === 'health' ? spriteGlow : itemGlow,
     });
   }
@@ -174,5 +178,9 @@ function drawWeapon(
     rows,
     tint: tints.gray,
     light: Math.min(1, 0.85 + effects.flash * 0.15),
+    ...(state.starTime > 0 && {
+      paint: (column: number, row: number) =>
+        rainbowTint((column / cellAspect + row) / buffer.rows + state.starTime * display.effects.rainbowSpeed),
+    }),
   });
 }

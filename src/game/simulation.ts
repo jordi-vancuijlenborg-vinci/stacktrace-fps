@@ -9,6 +9,7 @@ import { firstDayLoadout, type Loadout } from './loadout';
 import { stepPickups, type Pickup } from './pickups';
 import { stepRevert, type RevertWave } from './revert';
 import { createPlayer, stepPlayer, type Player } from './player';
+import { stepStar } from './star';
 import { stepWalls, type DoorOpening } from './walls';
 import { stepWeapon, type WeaponKind } from './weapons';
 
@@ -50,6 +51,8 @@ export interface GameState {
   /** Charges de `git revert`, et vague en cours. */
   reverts: number;
   revert: RevertWave | null;
+  /** Secondes d'étoile restantes : 0 quand elle n'est pas active. */
+  starTime: number;
   /** Noms des portes que le joueur peut ouvrir. */
   keys: string[];
   openings: DoorOpening[];
@@ -97,6 +100,7 @@ export function createGame(source: Level, loadout: Loadout = firstDayLoadout): G
     ammo: loadout.ammo,
     reverts: loadout.reverts,
     revert: null,
+    starTime: 0,
     keys: [],
     openings: [],
     trapCooldown: 0,
@@ -113,6 +117,7 @@ export function stepGame(state: GameState, controls: Controls, seconds: number):
   state.time += seconds;
   stepPlayer(state.player, controls, state.level.grid, seconds);
   state.flow.retarget(state.player.position);
+  stepStar(state, seconds);
   stepWalls(state, seconds);
   if (state.killer !== null || state.isFinished) return;
   stepWeapon(state, controls, seconds);

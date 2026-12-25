@@ -8,6 +8,7 @@ import { bodyRadius, wakeEnemy } from './enemies/enemy';
 import type { Enemy } from './enemies/types';
 import { startRevert } from './revert';
 import type { GameState } from './simulation';
+import { hasStar } from './star';
 
 /** Armes, dans l'ordre des touches 1, 2… */
 export const weaponKinds = ['consoleLog', 'tryCatch', 'gitRevert'] as const;
@@ -86,20 +87,21 @@ export function stepWeapon(state: GameState, controls: Controls, seconds: number
   state.weaponCooldown = Math.max(0, state.weaponCooldown - seconds);
   selectWeapon(state, controls);
   if (!controls.fire) state.isTriggerFree = true;
-  if (!controls.fire || state.weaponCooldown > 0) return;
+  if (state.weaponCooldown > 0) return;
   if (state.weapon === 'gitRevert') {
     // Trop rare pour partir tout seul : il faut relâcher la détente après l'avoir pris en main.
-    if (state.isTriggerFree && state.revert === null) startRevert(state);
+    if (controls.fire && state.isTriggerFree && state.revert === null) startRevert(state);
     return;
   }
-  if (state.weapon === 'tryCatch') {
+  // Avec l'étoile, l'arme tire toute seule et ne dépense rien.
+  if (!controls.fire && !hasStar(state)) return;
+  if (state.weapon === 'tryCatch' && !hasStar(state)) {
     if (state.ammo === 0) {
       state.events.push({ type: 'ammoEmpty' });
       equipWeapon(state, 'consoleLog');
       return;
     }
     state.ammo -= 1;
-    state.stats.tryCatches += 1;
   }
   fireGun(state, state.weapon);
 }
@@ -107,9 +109,14 @@ export function stepWeapon(state: GameState, controls: Controls, seconds: number
 function fireGun(state: GameState, weapon: GunKind): void {
   const { player } = state;
   const tuning = balance.weapons[weapon];
-  state.weaponCooldown = tuning.interval;
-  state.stats.shots += 1;
-  state.events.push({ type: 'shotFired', weapon });
+  const isAutomatic = hasStar(state);
+  state.weaponCooldown = tuning.interval / (isAutomatic ? balance.star.fireRate : 1);
+  // Personne ne vise pendant une étoile : ces tirs ne comptent pas dans la précision.
+  if (!isAutomatic) {
+    state.stats.shots += 1;
+    if (weapon === 'tryCatch') state.stats.tryCatches += 1;
+  }
+  state.events.push({ type: 'shotFired', weapon, isAutomatic });
 
   // Les projectiles qui touchent le même ennemi comptent pour une seule blessure.
   const wounds = new Map<Enemy, number>();
@@ -122,7 +129,7 @@ function fireGun(state: GameState, weapon: GunKind): void {
       state.events.push({ type: 'wallHit', position: shot.position });
     }
   }
-  if (wounds.size > 0) state.stats.hits += 1;
+  if (wounds.size > 0 && !isAutomatic) state.stats.hits += 1;
   for (const [enemy, damage] of wounds) {
     const push = (tuning.knockback * damage) / (tuning.damage * tuning.pellets);
     damageEnemy(state, enemy, Math.max(1, Math.round(damage)), {

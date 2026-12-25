@@ -25,7 +25,7 @@ export interface LevelSource {
    * `n` NullPointerException, `s` StackOverflowError, `m` MemoryLeak,
    * `c` ConcurrentModificationException et `d` sa seconde position, dans l'ordre de lecture,
    * `+` soin, `p` documentation périmée, `j` documentation à jour, `w` fusil, `*` munitions,
-   * `g` git revert,
+   * `g` git revert, `e` étoile,
    * `%` mur piégé, `@` sortie.
    */
   readonly rows: readonly string[];
@@ -81,6 +81,7 @@ const pickupSymbols: Readonly<Record<string, PickupKind>> = {
   w: 'tryCatch',
   '*': 'ammo',
   g: 'gitRevert',
+  e: 'star',
 };
 const startAngles: Readonly<Record<string, number>> = {
   '>': 0,

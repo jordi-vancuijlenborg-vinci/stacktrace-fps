@@ -1,6 +1,7 @@
 import { display, type CellFont } from '../config/display';
 import { createCellBuffer, type CellBuffer } from './cellBuffer';
 import { glyphs } from './glyphs';
+import { createColorRamps } from './palette';
 
 export interface Screen {
   readonly buffer: CellBuffer;
@@ -11,6 +12,7 @@ export interface Screen {
 }
 
 const opaqueBlack = 0xff000000;
+const ramps = createColorRamps();
 
 function getContext(
   canvas: HTMLCanvasElement,
@@ -50,16 +52,10 @@ function getCellSize({ pixelGrid }: CellFont, wantedWidth: number): { width: num
 }
 
 /**
- * Dessine chaque glyphe dans chaque niveau de gris, de rouge et de vert, et renvoie les pixels.
+ * Dessine chaque glyphe dans chaque niveau de luminosité et renvoie les pixels, en niveaux de gris.
  * Les tuiles se suivent en mémoire : la tuile n commence à `n * largeur * hauteur`.
- * Le niveau 0 est vide : noir pour le décor, transparent pour le calque des textes.
  */
-function createGlyphAtlas(
-  font: CellFont,
-  cellWidth: number,
-  cellHeight: number,
-  isTransparent: boolean,
-): Uint32Array {
+function createGlyphAtlas(font: CellFont, cellWidth: number, cellHeight: number): Uint8Array {
   const canvas = document.createElement('canvas');
   canvas.width = cellWidth;
   canvas.height = cellHeight;
@@ -67,9 +63,7 @@ function createGlyphAtlas(
   const baseline = selectFont(context, font, cellWidth, cellHeight);
 
   const tileSize = cellWidth * cellHeight;
-  const paletteSize = display.shadeLevels * glyphs.length * tileSize;
-  const atlas = new Uint32Array(paletteSize * 3);
-  atlas.fill(isTransparent ? 0 : opaqueBlack, 0, glyphs.length * tileSize);
+  const atlas = new Uint8Array(display.shadeLevels * glyphs.length * tileSize);
   for (let shade = 1; shade < display.shadeLevels; shade += 1) {
     const level = Math.round(255 * (shade / (display.shadeLevels - 1)));
     [...glyphs].forEach((glyph, index) => {
@@ -79,15 +73,8 @@ function createGlyphAtlas(
       context.fillText(glyph, 0, baseline);
       const { data } = context.getImageData(0, 0, cellWidth, cellHeight);
       const tile = (shade * glyphs.length + index) * tileSize;
-      for (let pixel = 0; pixel < tileSize; pixel += 1) {
-        // Le lissage du texte peut teinter les bords : un seul canal suffit pour rester en gris.
-        const gray = data[pixel * 4 + 1] ?? 0;
-        atlas[tile + pixel] = opaqueBlack | (gray << 16) | (gray << 8) | gray;
-        // Palettes rouge puis verte. Octets dans l'ordre alpha, bleu, vert, rouge.
-        const faded = Math.round(gray * display.tintFade);
-        atlas[paletteSize + tile + pixel] = opaqueBlack | (faded << 16) | (faded << 8) | gray;
-        atlas[paletteSize * 2 + tile + pixel] = opaqueBlack | (faded << 16) | (gray << 8) | faded;
-      }
+      // Le lissage du texte peut teinter les bords : un seul canal suffit pour rester en gris.
+      for (let pixel = 0; pixel < tileSize; pixel += 1) atlas[tile + pixel] = data[pixel * 4 + 1] ?? 0;
     });
   }
   return atlas;
@@ -126,7 +113,9 @@ export function createScreen(canvas: HTMLCanvasElement, options: ScreenOptions):
   canvas.style.marginTop = `${Math.max(0, Math.floor((height - canvas.height) / 2)) / pixelRatio}px`;
 
   const context = getContext(canvas, { alpha: isTransparent });
-  const atlas = createGlyphAtlas(font, cellWidth, cellHeight, isTransparent);
+  const atlas = createGlyphAtlas(font, cellWidth, cellHeight);
+  /** Couleur d'une cellule de luminosité nulle : le noir du décor, ou rien sur le calque des textes. */
+  const blank = isTransparent ? 0 : opaqueBlack;
   const buffer = createCellBuffer(columns, rows);
   const image = context.createImageData(canvas.width, canvas.height);
   const pixels = new Uint32Array(image.data.buffer);
@@ -136,10 +125,13 @@ export function createScreen(canvas: HTMLCanvasElement, options: ScreenOptions):
   const shown = new Uint16Array(buffer.cells.length).fill(0xffff);
 
   const copyTile = (cell: number, column: number, row: number): void => {
-    let source = ((cell >> 8) * glyphs.length + (cell & 0xff)) * tileSize;
+    const shade = (cell >> 8) & 15;
+    const ramp = (cell >> 12) << 8;
+    let source = (shade * glyphs.length + (cell & 0xff)) * tileSize;
     let target = row * cellHeight * stride + column * cellWidth;
     for (let y = 0; y < cellHeight; y += 1) {
-      for (let x = 0; x < cellWidth; x += 1) pixels[target + x] = atlas[source + x] ?? 0;
+      if (shade === 0) pixels.fill(blank, target, target + cellWidth);
+      else for (let x = 0; x < cellWidth; x += 1) pixels[target + x] = ramps[ramp + (atlas[source + x] ?? 0)] ?? 0;
       source += cellWidth;
       target += stride;
     }
