@@ -99,8 +99,8 @@ export const text = {
       },
       {
         subtitle: 'Le build passe. Personne ne sait pourquoi, alors personne n’y touche.',
-        next: 'Niveau suivant : la cave de 1998. Le devis est encore en cours de signature.',
-        prompt: 'Clique ou appuie sur Entrée pour tout recommencer proprement',
+        next: 'Niveau 3 débloqué : la cave de 1998. Le petit bug est tout au fond.',
+        prompt: 'Clique ou appuie sur Entrée pour descendre d’un étage',
       },
     ],
     report: (summary: RunSummary): string[] => [
