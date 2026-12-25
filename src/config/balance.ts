@@ -33,7 +33,7 @@ export const balance = {
       /** Dégâts de chaque projectile. */
       damage: 10,
       /** Temps entre deux tirs. */
-      interval: 0.26,
+      interval: 0.05,
       range: 40,
       /** Au-delà de `fullDamageWithin`, les dégâts baissent jusqu'à `farDamageShare` à portée maximale. */
       fullDamageWithin: 40,
