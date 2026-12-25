@@ -1,4 +1,5 @@
 import { mountGame, type Game } from './app';
+import { startAtBoss } from './bossShortcut';
 import './style.css';
 
 declare global {
@@ -11,7 +12,11 @@ declare global {
 const container = document.querySelector<HTMLElement>('#game');
 if (container === null) throw new Error('Élément #game introuvable');
 
-// En développement, `?niveau=2` commence directement au deuxième niveau.
-const wantedLevel = import.meta.env.DEV ? new URLSearchParams(location.search).get('niveau') : null;
+// En développement, `?niveau=3` commence directement au troisième niveau, et `?boss` devant la porte du boss.
+const wanted = new URLSearchParams(import.meta.env.DEV ? location.search : '');
+const wantedLevel = wanted.has('boss') ? '3' : wanted.get('niveau');
 const game = mountGame(container, wantedLevel === null ? undefined : Number(wantedLevel) - 1);
-if (import.meta.env.DEV) window.stacktrace = game;
+if (import.meta.env.DEV) {
+  window.stacktrace = game;
+  if (wanted.has('boss')) startAtBoss(game);
+}
