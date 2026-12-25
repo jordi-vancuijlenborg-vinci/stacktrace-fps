@@ -38,7 +38,7 @@ export const display = {
   minRowsPerColumn: 0.31,
   minCellWidth: 4,
   effects: {
-    shake: { consoleLog: 0.3, tryCatch: 1.1, revert: 1.6, hit: 0.35, kill: 0.75, hurt: 1 },
+    shake: { consoleLog: 0.3, tryCatch: 1.1, revert: 1.6, bossPhase: 1.4, bossDeath: 2.2, hit: 0.35, kill: 0.75, hurt: 1 },
     shakeDecay: 8,
     recoil: { consoleLog: 1, tryCatch: 2.4 },
     recoilDecay: 13,
@@ -52,6 +52,7 @@ export const display = {
     labelSeconds: 0.7,
     logSeconds: 4.5,
     maxLogLines: 5,
+    bannerSeconds: 3.4,
     /** Part de la secousse gardée quand l'arme tire toute seule : vingt secondes, c'est long. */
     automaticShake: 0.4,
     /** Tours de l'arc-en-ciel par seconde. */
@@ -78,6 +79,7 @@ export const display = {
   tintFade: 0.17,
   /** Part de blanc dans l'arc-en-ciel. */
   rainbowFade: 0.22,
+  projectiles: { size: 0.62, elevation: 0.12 },
   pickups: {
     sizes: { health: 0.4, outdatedDoc: 0.42, freshDoc: 0.42, tryCatch: 0.62, ammo: 0.36, gitRevert: 0.56, star: 0.6, key: 0.42 },
     elevation: 0.16,

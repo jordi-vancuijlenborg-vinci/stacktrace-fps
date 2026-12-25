@@ -3,6 +3,7 @@ import { approach, type Vector } from '../../core/math';
 import { moveWithCollisions } from '../../world/collision';
 import { hasLineOfSight } from '../../world/raycast';
 import type { GameState } from '../simulation';
+import { createBossState } from './bossState';
 import type { Enemy, EnemyKind } from './types';
 
 export function createEnemy(id: number, kind: EnemyKind, position: Vector, twin: Vector | null): Enemy {
@@ -22,12 +23,14 @@ export function createEnemy(id: number, kind: EnemyKind, position: Vector, twin:
     sinceHurt: Infinity,
     twin: twin === null ? null : { ...twin },
     teleportTimer: 0,
+    boss: kind === 'budget' ? createBossState() : null,
   };
 }
 
-/** Rayon du corps. Il est plafonné pour qu'un gros ennemi passe encore les portes. */
+/** Rayon du corps. Il est plafonné pour qu'un gros ennemi passe encore les portes. Le boss, lui, reste chez lui. */
 export function bodyRadius(enemy: Enemy): number {
-  return Math.min(balance.enemies.common.maxBodyRadius, balance.enemies[enemy.kind].radius * enemy.scale);
+  const largest = enemy.boss === null ? balance.enemies.common.maxBodyRadius : Infinity;
+  return Math.min(largest, balance.enemies[enemy.kind].radius * enemy.scale);
 }
 
 export function enemySize(enemy: Enemy): number {

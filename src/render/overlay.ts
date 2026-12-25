@@ -2,7 +2,8 @@ import type { Precision } from '../config/display';
 import { balance } from '../config/balance';
 import { display } from '../config/display';
 import type { GameState } from '../game/simulation';
-import { summarizeRun } from '../game/report';
+import { findBoss } from '../game/enemies/bossState';
+import { profileIntern, summarizeRun, type Career } from '../game/report';
 import { text } from '../text/fr';
 import {
   clearArea,
@@ -13,7 +14,7 @@ import {
   type CellBuffer,
   type Tint,
 } from './cellBuffer';
-import type { LogLine } from './effects';
+import type { Effects } from './effects';
 import { pixelFontHeight, rasterizeText } from './pixelFont';
 
 /** Écrit un titre en gros caractères, un pixel de police valant deux colonnes. */
@@ -138,13 +139,25 @@ export function drawFinishOverlay(buffer: CellBuffer, state: GameState, levelInd
   drawPrompt(buffer, row + 2, prompt, time);
 }
 
+/** Fin du dernier niveau : le bilan de tout le stage. */
+export function drawEvaluationOverlay(buffer: CellBuffer, career: Career, time: number): void {
+  const { lines, prompt, subtitle, title } = text.evaluation;
+  const content = lines(career, profileIntern(career));
+  let row = openPanel(buffer, 84, pixelFontHeight + content.length + 10);
+  drawBigTitle(buffer, row, title);
+  row += pixelFontHeight + 1;
+  drawCenteredText(buffer, row, subtitle, 0.75);
+  drawBlock(buffer, row + 2, content, 0.65);
+  drawPrompt(buffer, row + content.length + 3, prompt, time);
+}
+
 /** Jauge de dix cases, avec son pourcentage. */
 function drawGauge(buffer: CellBuffer, row: number, label: string, value: number, tint: Tint): void {
   const bar = '#'.repeat(Math.ceil(value / 10)).padEnd(10, '.');
   drawText(buffer, 2, row, `${label} [${bar}] ${value} %`, 1, tint);
 }
 
-export function drawHud(buffer: CellBuffer, state: GameState, log: readonly LogLine[]): void {
+export function drawHud(buffer: CellBuffer, state: GameState, { banner, log }: Effects): void {
   const { hud } = text;
   const row = buffer.rows - 2;
   const { armor, health } = state.player;
@@ -169,12 +182,27 @@ export function drawHud(buffer: CellBuffer, state: GameState, log: readonly LogL
     const brightness = Math.min(0.9, 4.5 - line.age);
     drawText(buffer, 2, 2 + index, line.content, brightness, line.tint);
   });
+  drawBossBar(buffer, state);
   if (state.starTime > 0) drawStarHud(buffer, state.starTime);
-  else if (state.enemies.length === 0 && state.stats.kills > 0) {
+  else if (banner !== null) {
+    banner.lines.forEach((line, index) => {
+      drawCenteredText(buffer, Math.floor(buffer.rows * 0.2) + index * 2, line, 1, index === 0 ? banner.tint : tints.gray);
+    });
+  } else if (state.enemies.length === 0 && state.stats.kills > 0) {
     text.cleared.forEach((line, index) => {
       drawCenteredText(buffer, Math.floor(buffer.rows * 0.22) + index * 2, line, index === 0 ? 1 : 0.6);
     });
   }
+}
+
+/** Nom et vie du boss, tant qu'il est debout. Le nom change à chaque enregistrement. */
+function drawBossBar(buffer: CellBuffer, state: GameState): void {
+  const enemy = findBoss(state);
+  if (enemy === null || enemy.boss === null || !enemy.isAwake) return;
+  const width = buffer.columns >= 100 ? 20 : 10;
+  const filled = Math.ceil((enemy.health / balance.enemies.budget.health) * width);
+  const name = text.boss.names[enemy.boss.phase] ?? text.boss.names[0];
+  drawCenteredText(buffer, 1, `${name} [${'#'.repeat(filled).padEnd(width, '.')}]`, 1, tints.red);
 }
 
 /** Temps d'étoile restant, et bref message quand on vient de la prendre. */

@@ -25,8 +25,18 @@ export function damageEnemy(state: GameState, enemy: Enemy, amount: number, push
     state.stats.kills += 1;
     state.events.push({ type: 'enemyDied', kind, position, size });
     countTowardDrop(state, enemy);
+    if (enemy.boss !== null) closeSpreadsheet(state, position, size);
   } else {
     enemyBehaviors[kind].onHurt?.(enemy, state);
+  }
+}
+
+/** Le boss emporte avec lui ses projectiles et ses macros. */
+function closeSpreadsheet(state: GameState, position: Vector, size: number): void {
+  state.projectiles = [];
+  state.events.push({ type: 'bossDied', position, size });
+  for (const enemy of [...state.enemies]) {
+    if (state.flow.distanceFrom(enemy.position) < Infinity) damageEnemy(state, enemy, Infinity, { x: 0, y: 0 });
   }
 }
 

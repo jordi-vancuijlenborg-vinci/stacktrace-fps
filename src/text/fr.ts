@@ -1,15 +1,26 @@
-import type { RunSummary } from '../game/report';
+import type { Career, Profile, RunSummary } from '../game/report';
 
 function formatDuration(seconds: number): string {
   const rest = `${seconds % 60} s`;
   return seconds < 60 ? rest : `${Math.floor(seconds / 60)} min ${rest}`;
 }
 
-function countDocs({ docs, outdatedDocs }: RunSummary): string {
+function countDocs({ docs, outdatedDocs }: Pick<RunSummary, 'docs' | 'outdatedDocs'>): string {
   if (docs === 0) return 'aucune lue, comme tout le monde';
   if (outdatedDocs === 0) return `${docs} lue${docs > 1 ? 's' : ''}, à jour. Suspect.`;
   return `${docs} lue${docs > 1 ? 's' : ''}, dont ${outdatedDocs} périmée${outdatedDocs > 1 ? 's' : ''}`;
 }
+
+/** Appréciation du tuteur, qui a croisé le stagiaire une fois à la machine à café. */
+const appraisals: Readonly<Record<Profile, string>> = {
+  stubborn: '« N’abandonne jamais. C’est bien le problème. »',
+  trespasser: '« Ne lit pas les panneaux. Déjà intégré à l’équipe. »',
+  historian: '« Efface les problèmes avec leurs preuves. Profil manager. »',
+  sharpshooter: '« Vise juste. On lui refuse donc l’accès à la prod. »',
+  archivist: '« Lit la documentation. Prévoir un accompagnement. »',
+  sprinter: '« Trop rapide. Les autres commencent à poser des questions. »',
+  forgettable: '« Personne ne se souvient de l’avoir recruté. »',
+};
 
 /** « 1 ou 2 », « 1, 2 ou 3 »… */
 function listChoices(count: number): string {
@@ -88,8 +99,8 @@ export const text = {
       },
       {
         subtitle: 'Le build passe. Personne ne sait pourquoi, alors personne n’y touche.',
-        next: 'Niveau suivant : la cave de 1998. Le devis est encore en cours de signature.',
-        prompt: 'Clique ou appuie sur Entrée pour tout recommencer proprement',
+        next: 'Niveau 3 débloqué : la cave de 1998. Le petit bug est tout au fond.',
+        prompt: 'Clique ou appuie sur Entrée pour descendre d’un étage',
       },
     ],
     report: (summary: RunSummary): string[] => [
@@ -102,6 +113,34 @@ export const text = {
       `Documentation   ${countDocs(summary)}`,
       `Murs touchés    ${summary.trapsTouched === 0 ? 'aucun, tu sais lire' : `${summary.trapsTouched}. C’était écrit dessus.`}`,
     ],
+  },
+  evaluation: {
+    title: 'STAGE',
+    subtitle: 'Évaluation de fin de stage, rédigée un vendredi à 17 h 58.',
+    prompt: 'Clique ou appuie sur Entrée pour refaire un stage',
+    lines: (career: Career, profile: Profile): string[] => [
+      `Durée           ${formatDuration(career.seconds)}, pour une estimation de 5 minutes`,
+      `Bugs corrigés   ${career.kills}${career.reverted > 0 ? `, dont ${career.reverted} en réécrivant l’historique` : ''}`,
+      `Bugs laissés    ${career.openBugs === 0 ? 'aucun, c’est louche' : `${career.openBugs}, légués au prochain stagiaire`}`,
+      `Précision       ${Math.round((career.hits / Math.max(1, career.shots)) * 100)} %`,
+      `Documentation   ${countDocs(career)}`,
+      `Consignes       ${
+        career.trapsTouched === 0
+          ? 'lues et respectées, une première'
+          : `« ne pas toucher », touché ${career.trapsTouched} fois`
+      }`,
+      `Redémarrages    ${career.crashes === 0 ? 'aucun, une enquête est ouverte' : `${career.crashes}, mais ça marchait sur ta machine`}`,
+      '',
+      `Appréciation    ${appraisals[profile]}`,
+      'Décision        embauche reportée : tu viens de supprimer le budget',
+    ],
+  },
+  boss: {
+    /** Un nom par version, dans l'ordre. */
+    names: ['budget_FINAL_v7(2).xlsx', 'budget_FINAL_v7(3).xlsx', 'budget_FINAL_v8_DEF.xlsx'],
+    opened: ['Fichier déjà ouvert par un autre utilisateur.', 'Il est ouvert depuis 1998.'],
+    saved: (name: string) => `Enregistré sous ${name}`,
+    closed: ['Le fichier est endommagé et ne peut pas être réparé.', 'Personne ne s’en servait. La sortie est ouverte.'],
   },
   cleared: ['Aucun bug connu. Ne dis surtout pas ça à voix haute.', 'La sortie n’a pas été testée, mais elle existe.'],
   star: {
@@ -131,6 +170,7 @@ export const text = {
     stackOverflow: 'StackOverflowError',
     memoryLeak: 'MemoryLeak',
     concurrentModification: 'ConcurrentModificationException',
+    budget: 'budget_FINAL_v7(2).xlsx',
   },
   trapError: 'IllegalAccessError: // ne pas toucher',
   log: {
@@ -151,6 +191,8 @@ export const text = {
     ammoEmpty: '[catch]   plus aucun bloc try. Retour au console.log.',
     revertStarted: (count: number) =>
       `[git]     ${count} bug${count > 1 ? 's' : ''} annulé${count > 1 ? 's' : ''}. L'auteur n'a pas été prévenu.`,
+    revertResisted: "[git]     conflit de fusion : le budget n'a perdu que des plumes",
+    exitDenied: '[rh]      budget non clôturé : personne ne sort',
     revertRefused: '[git]     nothing to commit, working tree clean',
     doorOpened: (lock: string) => `[ssh]     connecté à ${lock.toLowerCase()}`,
     doorDenied: (lock: string) => `[ssh]     ${lock.toLowerCase()} : Permission denied (publickey)`,

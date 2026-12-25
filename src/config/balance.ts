@@ -76,6 +76,8 @@ export const balance = {
     /** Durée d'une note de la musique. */
     beatSeconds: 0.125,
   },
+  /** Erreurs lancées par le boss. */
+  projectiles: { speed: 5, radius: 0.15, damage: 9 },
   walls: {
     /** `reach` : distance de réaction, à partir du corps du joueur. */
     doors: { reach: 0.45, openSeconds: 0.5, denialInterval: 2.5 },
@@ -94,6 +96,7 @@ export const balance = {
         stackOverflow: 0.05,
         memoryLeak: 0.4,
         concurrentModification: 0.3,
+        budget: 0,
       },
     },
   },
@@ -144,6 +147,29 @@ export const balance = {
       radius: 0.34,
       size: 0.8,
       teleportInterval: 1.6,
+    },
+    /** Le boss final. `damage` et `attackInterval` ne valent qu'au contact. */
+    budget: {
+      health: 1200,
+      speed: 1.9,
+      damage: 16,
+      attackInterval: 1,
+      radius: 0.6,
+      size: 1.4,
+      keepDistance: 4.5,
+      /** Parts de vie sous lesquelles il s'enregistre sous un nouveau nom. */
+      phases: [0.66, 0.33],
+      phaseSpeedBonus: 0.25,
+      /** Répit au réveil et à chaque nouvelle version. */
+      pauseSeconds: 1.2,
+      /** Temps entre deux salves, pour chaque version. */
+      salvoIntervals: [1.7, 1.45, 1.25],
+      fanSpread: 0.2,
+      ringCount: 12,
+      spiral: { seconds: 2, interval: 0.1, arms: 2, turnSpeed: 2.4 },
+      /** Part de sa vie que lui retire un `git revert`. */
+      revertShare: 0.2,
+      beatSeconds: 0.15,
     },
   },
 } as const;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { balance } from '../src/config/balance';
 import { firstDayLoadout, type Loadout } from '../src/game/loadout';
 import { parseProgress } from '../src/game/progress';
+import { newCareer } from '../src/game/report';
 
 const loadout: Loadout = {
   health: 83,
@@ -10,6 +11,7 @@ const loadout: Loadout = {
   weapon: 'tryCatch',
   ammo: 9,
   reverts: 1,
+  career: { ...newCareer, kills: 24, seconds: 95, crashes: 2 },
 };
 const store = (...entries: unknown[]): string => JSON.stringify([firstDayLoadout, ...entries]);
 
@@ -38,6 +40,7 @@ describe('progression', () => {
       weapon: 'consoleLog',
       ammo: 0,
       reverts: 0,
+      career: newCareer,
     });
   });
 });

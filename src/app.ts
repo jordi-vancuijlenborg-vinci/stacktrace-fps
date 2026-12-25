@@ -4,8 +4,9 @@ import { createSound } from './audio/sound';
 import { createFixedStepper } from './core/fixedStep';
 import { createInput } from './core/input';
 import { audibleVolume, loadSettings, nextPrecision, saveSettings } from './core/settings';
-import { firstDayLoadout, packLoadout, type Loadout } from './game/loadout';
+import { firstDayLoadout, packLoadout, recordCrash, type Loadout } from './game/loadout';
 import { loadProgress, saveProgress } from './game/progress';
+import { extendCareer } from './game/report';
 import { createGame, stepGame, takeEvents, type GameState } from './game/simulation';
 import { createCamera, createProjection } from './render/camera';
 import { dimBuffer, drawTintedBorder, readText, tints } from './render/cellBuffer';
@@ -22,6 +23,7 @@ import {
   drawConfirmOverlay,
   drawCrosshair,
   drawDeathOverlay,
+  drawEvaluationOverlay,
   drawFinishOverlay,
   drawHud,
   drawNotice,
@@ -128,12 +130,20 @@ export function mountGame(container: HTMLElement, firstLevel?: number): Game {
   const announceLevel = (): void => {
     showNotice(text.level.announce(levelIndex + 1, level.name), display.levelNoticeMs);
   };
-  /** Reprend au début du niveau en cours. */
-  const restart = (): void => {
+  const startLevel = (): void => {
     state = createGame(level, loadout);
     effects = createEffects();
     setPhase('playing');
     announceLevel();
+  };
+  /** Reprend au début du niveau en cours. L'échec reste au dossier. */
+  const restart = (): void => {
+    loadout = recordCrash(loadout);
+    if (levelIndex < progress.length) {
+      progress[levelIndex] = loadout;
+      saveProgress(progress);
+    }
+    startLevel();
   };
   const loadLevel = (index: number, startLoadout: Loadout): void => {
     levelIndex = index;
@@ -153,7 +163,7 @@ export function mountGame(container: HTMLElement, firstLevel?: number): Game {
   const goToNextLevel = (): void => {
     if (levelIndex === levels.length - 1) loadLevel(0, firstDayLoadout);
     else loadLevel(levelIndex + 1, packLoadout(state));
-    restart();
+    startLevel();
   };
   const pause = (): void => {
     if (phase === 'playing' || phase === 'confirming') setPhase('paused');
@@ -271,7 +281,7 @@ export function mountGame(container: HTMLElement, firstLevel?: number): Game {
         effects,
       );
       drawCrosshair(interfaceBuffer);
-      drawHud(interfaceBuffer, state, effects.log);
+      drawHud(interfaceBuffer, state, effects);
     } else {
       dimBuffer(buffer, 0.3);
       if (phase === 'start') {
@@ -281,7 +291,11 @@ export function mountGame(container: HTMLElement, firstLevel?: number): Game {
       if (phase === 'paused') drawPauseOverlay(interfaceBuffer, settings.precision, now / 1000);
       if (phase === 'confirming') drawConfirmOverlay(interfaceBuffer, levelIndex, now / 1000);
       if (phase === 'dead') drawDeathOverlay(interfaceBuffer, state, now / 1000);
-      if (phase === 'finished') drawFinishOverlay(interfaceBuffer, state, levelIndex, now / 1000);
+      if (phase === 'finished' && levelIndex < levels.length - 1) {
+        drawFinishOverlay(interfaceBuffer, state, levelIndex, now / 1000);
+      } else if (phase === 'finished') {
+        drawEvaluationOverlay(interfaceBuffer, extendCareer(state.career, state), now / 1000);
+      }
     }
     if (phase === 'playing' && now < notice.until) drawNotice(interfaceBuffer, notice.content);
     if (areStatsVisible) drawStats(interfaceBuffer, 1000 / smoothedInterval, frameMs, drawnCells);

@@ -52,3 +52,20 @@ test('la première visite commence au niveau 1, sans proposer de choix', async (
   await page.keyboard.press('Digit2');
   expect((await readGame(page)).levelIndex).toBe(0);
 });
+
+test('un redémarrage reste au dossier, même après avoir fermé la page', async ({ page }) => {
+  await finishFirstLevel(page);
+  await page.reload();
+  await page.keyboard.press('Enter');
+  await page.evaluate(() => {
+    const { state } = window.stacktrace!;
+    state.player.health = 1;
+    state.enemies[0]!.position = { x: state.player.position.x + 0.6, y: state.player.position.y };
+  });
+  await expect.poll(() => page.evaluate(() => window.stacktrace!.phase)).toBe('dead');
+  await page.waitForTimeout(800);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => window.stacktrace!.phase)).toBe('playing');
+  await page.reload();
+  expect(await page.evaluate(() => window.stacktrace!.state.career.crashes)).toBe(1);
+});

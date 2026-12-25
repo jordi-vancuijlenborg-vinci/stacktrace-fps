@@ -1,4 +1,5 @@
 import { balance } from '../config/balance';
+import { extendCareer, newCareer, type Career } from './report';
 import type { GameState } from './simulation';
 import type { WeaponKind } from './weapons';
 
@@ -10,6 +11,8 @@ export interface Loadout {
   readonly weapon: WeaponKind;
   readonly ammo: number;
   readonly reverts: number;
+  /** Statistiques des niveaux déjà finis, pour l'évaluation de stage. */
+  readonly career: Readonly<Career>;
 }
 
 /** Équipement d'un stagiaire le premier jour. */
@@ -20,9 +23,11 @@ export const firstDayLoadout: Loadout = {
   weapon: 'consoleLog',
   ammo: 0,
   reverts: 0,
+  career: newCareer,
 };
 
-export function packLoadout({ ammo, player, reverts, weapon, weapons }: GameState): Loadout {
+export function packLoadout(state: GameState): Loadout {
+  const { ammo, player, reverts, weapon, weapons } = state;
   // La sortie peut être franchie pendant la vague du dernier `git revert` : l'arme est déjà vide.
   const kept = weapons.filter((kind) => kind !== 'gitRevert' || reverts > 0);
   return {
@@ -33,5 +38,12 @@ export function packLoadout({ ammo, player, reverts, weapon, weapons }: GameStat
     weapon: kept.includes(weapon) ? weapon : 'consoleLog',
     ammo,
     reverts,
+    career: extendCareer(state.career, state),
   };
+}
+
+/** Même départ, avec un échec de plus au dossier. */
+export function recordCrash(loadout: Loadout): Loadout {
+  const { career } = loadout;
+  return { ...loadout, career: { ...career, crashes: career.crashes + 1 } };
 }

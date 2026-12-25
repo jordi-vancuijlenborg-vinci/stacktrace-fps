@@ -1,5 +1,6 @@
 import { balance } from '../config/balance';
 import { firstDayLoadout, type Loadout } from './loadout';
+import { careerKeys, newCareer, type Career } from './report';
 import { weaponKinds } from './weapons';
 
 /** Équipement de départ de chaque niveau débloqué, dans l'ordre. Le premier niveau l'est toujours. */
@@ -14,6 +15,14 @@ const maxReverts = 9;
 function readNumber(value: unknown, lowest: number, highest: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return lowest;
   return Math.max(lowest, Math.min(highest, Math.round(value)));
+}
+
+function parseCareer(stored: unknown): Career {
+  const career = { ...newCareer };
+  if (typeof stored !== 'object' || stored === null) return career;
+  const fields = stored as Record<string, unknown>;
+  for (const key of careerKeys) career[key] = readNumber(fields[key], 0, 1e6);
+  return career;
 }
 
 function parseLoadout(stored: unknown): Loadout | null {
@@ -31,6 +40,7 @@ function parseLoadout(stored: unknown): Loadout | null {
     weapon: weapons.find((kind) => kind === fields.weapon) ?? 'consoleLog',
     ammo: readNumber(fields.ammo, 0, maxAmmo),
     reverts: weapons.includes('gitRevert') ? reverts : 0,
+    career: parseCareer(fields.career),
   };
 }
 

@@ -34,12 +34,13 @@ Puis ouvre <http://localhost:5173>.
 - **StackOverflowError** : se divise en deux quand on la touche.
 - **MemoryLeak** : lente, mais grossit tant que personne ne la corrige.
 - **ConcurrentModificationException** : existe à deux endroits et saute de l'un à l'autre.
+- **`budget_FINAL_v7(2).xlsx`** : le boss. Il lance des `#REF!`, s'enregistre sous un nouveau nom dès qu'il va mal, et personne ne sort tant qu'il est ouvert.
 
 ## Le matériel
 
 - **`console.log`** : dégâts faibles, munitions infinies, hélas.
 - **`try/catch`** : un fusil. Dévastateur de près, décoratif de loin.
-- **`git revert`** : annule tous les bugs de la pièce. Il n'y en a qu'un, et il ne sert qu'une fois.
+- **`git revert`** : annule tous les bugs de la pièce. Très rare, et il ne sert qu'une fois. Le boss, lui, n'y perd que des plumes.
 - **Étoile dorée** : quelqu'un a mis une étoile à ton dépôt. Pendant 20 secondes, ton ego te rend invincible, et ton arme tire toute seule.
 - **Croix vertes** : du café, qui rend de la vie. Quelques-unes sont posées dans le niveau, d'autres tombent des bugs corrigés.
 - **Documentation** : une armure, presque toujours périmée. On ne le sait qu'après l'avoir ouverte.
@@ -48,16 +49,17 @@ Puis ouvre <http://localhost:5173>.
 
 ## État du projet
 
-Deux niveaux se jouent du début à la fin, et l'équipement passe de l'un à l'autre :
+Le jeu se joue du début à la fin, en trois niveaux. L'équipement passe de l'un à l'autre :
 
 1. Les microservices dont personne n'avait besoin
 2. Le monolithe Java 8
+3. La cave de 1998, où attend un fichier Excel utilisé en production
 
 Un niveau débloqué le reste : le navigateur retient la progression et l'équipement, et l'écran d'accueil propose de reprendre.
 
-Suivra la cave de 1998 et son boss, un fichier Excel utilisé en production.
+Le stage se termine par une évaluation, calculée sur l'ensemble des niveaux. Les redémarrages comptent.
 
-Pendant le développement, `http://localhost:5173/?niveau=2` commence directement au niveau 2.
+Pendant le développement, `http://localhost:5173/?niveau=3` commence directement au niveau 3, et `http://localhost:5173/?boss` devant la porte du boss.
 
 ## Technique
 

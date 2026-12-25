@@ -1,6 +1,7 @@
 import type { Vector } from '../core/math';
 import type { EnemyKind } from './enemies/types';
 import type { PickupKind } from './pickups';
+import type { ProjectileKind } from './projectiles';
 import type { GunKind, WeaponKind } from './weapons';
 
 /** Ce qui peut achever le joueur. */
@@ -13,6 +14,7 @@ export type GameEvent =
   | { type: 'ammoEmpty' }
   | { type: 'revertStarted'; count: number }
   | { type: 'revertRefused' }
+  | { type: 'revertResisted'; position: Vector }
   | { type: 'wallHit'; position: Vector }
   | { type: 'enemyAwake'; kind: EnemyKind; position: Vector }
   | { type: 'enemyHit'; kind: EnemyKind; position: Vector; size: number }
@@ -28,4 +30,10 @@ export type GameEvent =
   | { type: 'trapTouched'; position: Vector }
   | { type: 'starBeat'; beat: number; isEnding: boolean }
   | { type: 'starEnded' }
+  | { type: 'projectileFired'; kind: ProjectileKind; position: Vector }
+  | { type: 'projectileBurst'; position: Vector }
+  | { type: 'bossPhase'; phase: number; position: Vector }
+  | { type: 'bossBeat'; beat: number; phase: number }
+  | { type: 'bossDied'; position: Vector; size: number }
+  | { type: 'exitDenied' }
   | { type: 'levelFinished' };
