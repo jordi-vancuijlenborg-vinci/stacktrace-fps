@@ -17,7 +17,7 @@ export interface Controls {
 }
 
 export interface InputHandlers {
-  onStart(): void;
+  onStart(source: 'key' | 'click'): void;
   onPointerLockLost(): void;
   onBlur(): void;
   onToggleStats(): void;
@@ -117,7 +117,7 @@ export function createInput(target: HTMLElement, handlers: InputHandlers): Input
         weaponSlot = weaponKeys.indexOf(event.code);
         handlers.onDigit(weaponSlot);
       }
-      if (startKeys.includes(event.code)) handlers.onStart();
+      if (startKeys.includes(event.code)) handlers.onStart('key');
       if (event.code === statsKey) handlers.onToggleStats();
       if (event.code === precisionKey) handlers.onChangePrecision();
       if (event.code === restartKey) handlers.onRestart();
@@ -135,7 +135,7 @@ export function createInput(target: HTMLElement, handlers: InputHandlers): Input
     },
     { signal },
   );
-  target.addEventListener('click', () => handlers.onStart(), { signal });
+  target.addEventListener('click', () => handlers.onStart('click'), { signal });
   document.addEventListener(
     'mousedown',
     (event) => {
