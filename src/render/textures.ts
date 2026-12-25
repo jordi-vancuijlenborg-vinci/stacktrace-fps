@@ -82,6 +82,40 @@ const shelf = createTexture(36, 33, 0, (x, y) => {
   return 0.3 + hashNoise(binder, level, 23) * 0.4;
 });
 
+/** Vieux moniteurs : du texte sur l'écran, et un curseur qui clignote depuis 1998. */
+const monitor = createTexture(24, 24, 0.22, (x, y) => {
+  if (y >= 21 || x === 0 || x === 23) return 0.1;
+  if (y >= 18) return x >= 14 && x <= 19 && y === 19 ? 0.95 : 0.42;
+  if (x < 3 || x > 20 || y < 2 || y > 15) return 0.62;
+  if (x === 3 || x === 20 || y === 2 || y === 15) return 0.05;
+  const line = y - 4;
+  if (line % 2 !== 0 || line > 8) return 0.1;
+  if (line === 8) return x >= 5 && x <= 6 ? led : 0.1;
+  return x >= 5 && x < 8 + hashNoise(line, 4) * 11 && hashNoise(x, line, 2) > 0.18 ? 0.85 : 0.1;
+});
+
+/** Cartons d'archives, empilés par deux et scotchés à la hâte. */
+const crate = createTexture(24, 24, 0, (x, y) => {
+  const rise = y % 12;
+  const isUpper = y < 12;
+  if (rise === 11 || x === 0) return 0.1;
+  if (x >= 11 && x <= 13 && rise < 5) return 0.95;
+  const isLabel = isUpper ? x >= 3 && x <= 9 && rise >= 6 && rise <= 9 : x >= 14 && x <= 20 && rise >= 6 && rise <= 9;
+  if (isLabel) return rise === 7 && x % 7 !== 0 ? 0.25 : 0.9;
+  return (isUpper ? 0.44 : 0.52) + (rise === 0 ? 0.2 : 0);
+});
+
+/** Une feuille de calcul grandeur nature. Certaines cellules sont remplies, aucune n'est juste. */
+const sheet = createTexture(40, 32, 0.16, (x, y) => {
+  const column = Math.floor(x / 8);
+  const row = Math.floor(y / 4);
+  if (x % 8 === 0 || y % 4 === 0) return 0.5;
+  if (row === 0) return 0.72;
+  const filling = hashNoise(column, row, 7);
+  if (filling > 0.88) return 0.42;
+  return y % 4 === 2 && filling > 0.3 && x % 8 >= 7 - Math.floor(filling * 6) && x % 8 !== 7 ? 0.9 : 0.05;
+});
+
 const maxSignWidth = 40;
 
 /**
@@ -132,6 +166,9 @@ const plainTextures: Readonly<Record<Exclude<WallKind, 'sign' | 'door' | 'trap' 
   panel,
   concrete,
   shelf,
+  monitor,
+  crate,
+  sheet,
 };
 
 /** Associe une texture à chaque case de la carte, une fois pour toutes. */

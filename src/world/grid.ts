@@ -3,7 +3,7 @@ import type { EnemyKind } from '../game/enemies/types';
 import type { PickupKind } from '../game/pickups';
 
 /** Matière d'un mur. L'indice 0 est réservé au vide. */
-export const wallKinds = ['empty', 'brick', 'server', 'panel', 'sign', 'door', 'trap', 'exit', 'concrete', 'shelf'] as const;
+export const wallKinds = ['empty', 'brick', 'server', 'panel', 'sign', 'door', 'trap', 'exit', 'concrete', 'shelf', 'monitor', 'crate', 'sheet'] as const;
 export type WallKind = (typeof wallKinds)[number];
 
 export interface Grid {
@@ -20,7 +20,8 @@ export interface Grid {
 export interface LevelSource {
   readonly name: string;
   /**
-   * Carte en texte : `#` brique, `&` béton, `=` serveurs, `|` cloison, `$` classeurs, `.` sol,
+   * Carte en texte : `#` brique, `&` béton, `=` serveurs, `|` cloison, `$` classeurs,
+   * `[` écrans cathodiques, `]` cartons, `:` feuille de calcul, `.` sol,
    * `>` `<` `^` `v` départ du joueur et direction, lettre majuscule : panneau,
    * `n` NullPointerException, `s` StackOverflowError, `m` MemoryLeak,
    * `c` ConcurrentModificationException et `d` sa seconde position, dans l'ordre de lecture,
@@ -30,6 +31,8 @@ export interface LevelSource {
    */
   readonly rows: readonly string[];
   readonly signs: Readonly<Record<string, readonly string[]>>;
+  /** Au sous-sol, les néons sont rares et fatigués. */
+  readonly isCellar?: boolean;
   /** Texte du mur de sortie. */
   readonly exit?: readonly string[];
   /** Portes : symbole de la porte, symbole de sa clé, et nom affiché en capitales. */
@@ -38,6 +41,7 @@ export interface LevelSource {
 
 export interface Level {
   readonly name: string;
+  readonly isCellar: boolean;
   readonly grid: Grid;
   readonly start: { readonly position: Vector; readonly angle: number };
   readonly spawns: readonly EnemySpawn[];
@@ -66,6 +70,9 @@ const wallSymbols: Readonly<Record<string, WallKind>> = {
   '@': 'exit',
   '&': 'concrete',
   $: 'shelf',
+  '[': 'monitor',
+  ']': 'crate',
+  ':': 'sheet',
 };
 const enemySymbols: Readonly<Record<string, EnemyKind>> = {
   n: 'nullPointer',
@@ -157,7 +164,8 @@ export function parseLevel(source: LevelSource): Level {
     ...enemy,
     twin: twins[teleporters.indexOf(enemy)] ?? null,
   }));
-  return { name: source.name, grid: { width, height, cells, signs, locks }, start, spawns, pickups };
+  const grid = { width, height, cells, signs, locks };
+  return { name: source.name, isCellar: source.isCellar === true, grid, start, spawns, pickups };
 }
 
 /** Hors de la carte, tout est mur : un rayon ou un joueur ne peut pas en sortir. */

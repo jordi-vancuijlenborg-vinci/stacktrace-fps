@@ -6,7 +6,7 @@ import { wallKinds, type Grid } from '../world/grid';
 import type { Projection } from './camera';
 import { packCell, type CellBuffer } from './cellBuffer';
 import { glyphForLuminance, glyphIndex } from './glyphs';
-import { createTextureMap, sampleTexture, type Texture } from './textures';
+import { createTextureMap, hashNoise, sampleTexture, type Texture } from './textures';
 
 export interface WorldRenderer {
   /** Distance du mur dans chaque colonne, pour masquer les sprites. */
@@ -24,6 +24,19 @@ const sideLight = { x: 1, y: 0.68 };
 export function lightAt(distance: number): number {
   const ratio = distance / display.lightFalloff;
   return display.ambientLight + (1 - display.ambientLight) / (1 + ratio * ratio);
+}
+
+interface Lamps {
+  /** Un néon toutes les `spacing` cases. */
+  readonly spacing: number;
+  readonly isFailing: boolean;
+  readonly time: number;
+}
+
+/** Un néon sur deux hésite, chacun à son rythme. */
+function flicker(tileX: number, tileY: number, time: number): number {
+  if (hashNoise(tileX, tileY) < 0.5) return 1;
+  return hashNoise(tileX, tileY, Math.floor(time * 7)) > 0.72 ? 0.3 : 0.85;
 }
 
 /** Anneau de lumière d'un `git revert` en cours, qui s'éloigne du joueur. */
@@ -48,6 +61,7 @@ export function createWorldRenderer(source: Grid, columns: number): WorldRendere
     wallBottom: number,
     boost: number,
     ring: number,
+    lamps: Lamps,
   ): void => {
     const { cells, rows } = buffer;
     for (let row = 0; row < rows; row += 1) {
@@ -68,9 +82,12 @@ export function createWorldRenderer(source: Grid, columns: number): WorldRendere
         const glyph = isLight ? (distance < 1.6 ? floorGlyphs.near : floorGlyphs.light) : floorGlyphs.dark;
         cells[index] = packCell(glyph, 0.12 + light * 0.4);
       } else {
-        const isLamp = tileX % 3 === 1 && tileY % 3 === 1 && Math.abs(worldY - tileY - 0.5) < 0.22;
+        const { isFailing, spacing, time } = lamps;
+        const isLamp =
+          tileX % spacing === 1 && tileY % spacing === 1 && Math.abs(worldY - tileY - 0.5) < 0.22;
+        const power = isLamp && isFailing ? flicker(tileX, tileY, time) : 1;
         // Hors des néons, le plafond reste noir : la silhouette des murs s'y découpe nettement.
-        cells[index] = isLamp ? packCell(ceilingLampGlyph, 0.25 + light * 0.75) : 0;
+        cells[index] = isLamp ? packCell(ceilingLampGlyph, (0.25 + light * 0.75) * power) : 0;
       }
     }
   };
@@ -112,7 +129,8 @@ export function createWorldRenderer(source: Grid, columns: number): WorldRendere
     render(buffer, projection, state, flash) {
       const { camera, cos, horizon, sin, unitRows } = projection;
       const { openings, time } = state;
-      const { grid } = state.level;
+      const { grid, isCellar } = state.level;
+      const lamps = { spacing: isCellar ? 4 : 3, isFailing: isCellar, time };
       const halfWidth = columns / 2 / projection.unitColumns;
       const boost = 1 + flash * 0.7;
       const ring = state.revert?.radius ?? -Infinity;
@@ -130,7 +148,7 @@ export function createWorldRenderer(source: Grid, columns: number): WorldRendere
         const wallHeight = unitRows / distance;
         const wallTop = horizon - wallHeight / 2;
         const wallBottom = horizon + wallHeight / 2;
-        renderFlats(buffer, projection, column, directionX, directionY, wallTop, wallBottom, boost, ring);
+        renderFlats(buffer, projection, column, directionX, directionY, wallTop, wallBottom, boost, ring, lamps);
         renderWall(buffer, projection, column, hit, time, boost, ring, 0);
 
         if (closedGrid === null) continue;
