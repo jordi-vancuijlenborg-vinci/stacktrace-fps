@@ -118,13 +118,19 @@ test('mourir au niveau 2 ramène au début du niveau 2, portes fermées', async 
   expect(restarted.health).toBeGreaterThan(50);
 });
 
-test('la sortie du dernier niveau ramène au premier', async ({ page }) => {
-  await page.goto('/?niveau=2');
+test('la sortie du dernier niveau affiche l’évaluation de stage, puis ramène au premier', async ({ page }) => {
+  await page.goto('/?niveau=3');
   await page.keyboard.press('Enter');
   await page.evaluate(() => {
-    window.stacktrace!.state.isFinished = true;
+    const { state } = window.stacktrace!;
+    Object.assign(state.stats, { kills: 7, trapsTouched: 4 });
+    state.isFinished = true;
   });
-  await expect.poll(() => readFrame(page)).toContain('la cave de 1998');
+  await expect.poll(() => readFrame(page)).toContain('Évaluation de fin de stage');
+  const evaluation = await readFrame(page);
+  expect(evaluation).toContain('Bugs corrigés   7');
+  expect(evaluation).toContain('Ne lit pas les panneaux');
+  expect(evaluation).toContain('tu viens de supprimer le budget');
   await page.waitForTimeout(800);
   await page.keyboard.press('Enter');
   await expect.poll(() => page.evaluate(() => window.stacktrace!.levelIndex)).toBe(0);
