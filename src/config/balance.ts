@@ -7,6 +7,8 @@ export const balance = {
   },
   player: {
     health: 100,
+    /** Vie minimale au début d'un niveau, même si le précédent s'est mal fini. */
+    minStartHealth: 60,
     maxArmor: 100,
     /** Part des dégâts absorbée par l'armure, tant qu'il en reste. */
     armorAbsorption: 0.5,
@@ -56,6 +58,12 @@ export const balance = {
       startAmmo: 6,
       ammoPerBox: 4,
       maxAmmo: 24,
+    },
+    gitRevert: {
+      /** Vitesse de la vague, en cases par seconde. */
+      waveSpeed: 15,
+      /** Temps avant de réessayer quand il n'y a rien à annuler. */
+      refusalSeconds: 0.8,
     },
   },
   walls: {

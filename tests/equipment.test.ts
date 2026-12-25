@@ -113,6 +113,8 @@ describe('bilan de la partie', () => {
     docs: 88,
     outdatedDocs: 88,
     trapsTouched: 88,
+    reverts: 1,
+    reverted: 88,
   };
 
   it('résume les statistiques de la partie', () => {

@@ -14,6 +14,9 @@ function countDocs({ docs, outdatedDocs }: RunSummary): string {
 /** Tous les textes affichés par le jeu. */
 export const text = {
   title: 'STACKTRACE',
+  level: {
+    announce: (level: number, name: string) => `Niveau ${level} : ${name}`,
+  },
   start: {
     pitch: [
       'Ticket n° 4217 : « un petit bug ».',
@@ -23,7 +26,7 @@ export const text = {
     controls: [
       'Se déplacer   ZQSD, WASD ou flèches haut et bas',
       'Regarder      souris ou flèches gauche et droite',
-      'Tirer         clic ou Espace, armes : 1, 2 ou molette',
+      'Tirer         clic ou Espace, armes : 1, 2, 3 ou molette',
       'Courir        Maj',
       'Pause         Échap',
       'Réglages      P : précision, M : son, R : recommencer',
@@ -36,9 +39,12 @@ export const text = {
   },
   restart: {
     title: 'RESET',
-    lines: ['git reset --hard : tout ce qui n’est pas commité sera perdu.', 'Rien n’est commité.'],
+    lines: (levelIndex: number): string[] => [
+      'git reset --hard : tout ce qui n’est pas commité sera perdu.',
+      levelIndex === 0 ? 'Rien n’est commité.' : 'Le niveau précédent est commité. Pas celui-ci.',
+    ],
     prompt: 'Clique ou appuie sur Entrée pour continuer la partie',
-    confirm: 'R encore une fois pour tout recommencer',
+    confirm: 'R encore une fois pour recommencer le niveau',
   },
   death: {
     title: 'CRASH',
@@ -54,6 +60,7 @@ export const text = {
       ...(summary.tryCatches > 0
         ? [`    at TryCatch.avalerSansRegarder(${summary.tryCatches} exception${summary.tryCatches > 1 ? 's' : ''})`]
         : []),
+      ...(summary.reverts > 0 ? [`    at GitRevert.effacerLesTraces(${summary.reverted} bug${summary.reverted > 1 ? 's' : ''})`] : []),
       `    at Documentation.lire(${countDocs(summary)})`,
       ...(summary.trapsTouched > 0
         ? [`    at MurNePasToucher.toucherQuandMeme(${summary.trapsTouched} fois)`]
@@ -63,9 +70,19 @@ export const text = {
   },
   finish: {
     title: 'LGTM',
-    subtitle: 'Merge request approuvée en 4 secondes. Personne ne l’a lue.',
-    prompt: 'Clique ou appuie sur Entrée pour tout recommencer proprement',
-    next: 'Niveau suivant : le monolithe Java 8. En développement depuis 2009.',
+    /** Un texte par niveau, dans l'ordre. */
+    levels: [
+      {
+        subtitle: 'Merge request approuvée en 4 secondes. Personne ne l’a lue.',
+        next: 'Niveau suivant : le monolithe Java 8. En développement depuis 2009.',
+        prompt: 'Clique ou appuie sur Entrée pour descendre d’un étage',
+      },
+      {
+        subtitle: 'Le build passe. Personne ne sait pourquoi, alors personne n’y touche.',
+        next: 'Niveau suivant : la cave de 1998. Le devis est encore en cours de signature.',
+        prompt: 'Clique ou appuie sur Entrée pour tout recommencer proprement',
+      },
+    ],
     report: (summary: RunSummary): string[] => [
       `Durée           ${formatDuration(summary.seconds)}, pour une estimation de 5 minutes`,
       `Bugs corrigés   ${summary.kills}`,
@@ -87,10 +104,11 @@ export const text = {
     health: 'VIE',
     armor: 'DOC',
     keys: (names: readonly string[]) => `CLÉS SSH : ${names.join(', ').toLowerCase()}`,
-    weapons: { consoleLog: 'console.log()', tryCatch: 'try { } catch { }' },
+    weapons: { consoleLog: 'console.log()', tryCatch: 'try { } catch { }', gitRevert: 'git revert HEAD' },
     ammo: {
       consoleLog: () => 'munitions : infinies, hélas',
       tryCatch: (count: number) => `blocs try : ${count}`,
+      gitRevert: (count: number) => (count === 0 ? 'retour en arrière...' : count === 1 ? 'une seule fois, choisis bien' : `${count} fois`),
     },
     bugs: (count: number) => `BUGS OUVERTS : ${count}`,
   },
@@ -111,9 +129,13 @@ export const text = {
       freshDoc: (amount: number, _lock: string) => `[doc]     à jour ! Encadre-la. +${amount} % d'armure`,
       tryCatch: (amount: number, _lock: string) => `[git]     try/catch récupéré, avec ${amount} blocs try`,
       ammo: (amount: number, _lock: string) => `[git]     +${amount} blocs try`,
+      gitRevert: (_amount: number, _lock: string) => '[git]     git revert récupéré : touche 3, une seule fois',
       key: (_amount: number, lock: string) => `[ssh]     clé « ${lock.toLowerCase()} » trouvée dans un dépôt public`,
     },
     ammoEmpty: '[catch]   plus aucun bloc try. Retour au console.log.',
+    revertStarted: (count: number) =>
+      `[git]     ${count} bug${count > 1 ? 's' : ''} annulé${count > 1 ? 's' : ''}. L'auteur n'a pas été prévenu.`,
+    revertRefused: '[git]     nothing to commit, working tree clean',
     doorOpened: (lock: string) => `[ssh]     connecté à ${lock.toLowerCase()}`,
     doorDenied: (lock: string) => `[ssh]     ${lock.toLowerCase()} : Permission denied (publickey)`,
     trapTouched: "[prod]    C'était écrit dessus.",

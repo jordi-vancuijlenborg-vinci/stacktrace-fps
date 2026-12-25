@@ -47,7 +47,7 @@ const statsKey = 'F2';
 const precisionKey = 'KeyP';
 const restartKey = 'KeyR';
 const fireKey = 'Space';
-const weaponKeys = ['Digit1', 'Digit2'];
+const weaponKeys = ['Digit1', 'Digit2', 'Digit3'];
 
 const gameKeys = new Set([
   ...forwardKeys,

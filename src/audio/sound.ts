@@ -40,6 +40,7 @@ const pickupTunes: Readonly<Record<PickupKind, readonly number[]>> = {
   freshDoc: [523, 784, 1047, 1319, 1568],
   tryCatch: [262, 330, 392, 523, 392, 523],
   ammo: [392, 523],
+  gitRevert: [1047, 784, 523, 392, 262, 523],
   key: [988, 1319, 1976],
 };
 
@@ -187,6 +188,17 @@ export function createSound(initialVolume: number): Sound {
         case 'weaponChanged':
         case 'ammoEmpty':
           playNoise(output, { filter: 'bandpass', from: 2300, to: 1500, seconds: 0.06, volume: 0.5 });
+          break;
+        case 'revertStarted':
+          // Un son à l'envers : le souffle monte au lieu de retomber.
+          playNoise(output, { filter: 'lowpass', from: 110, to: 7500, seconds: 0.9, volume: 0.9 });
+          playTone(output, { type: 'sawtooth', from: 48, to: 960, seconds: 0.9, volume: 0.4 });
+          [1568, 1319, 1047, 784, 523, 262].forEach((from, index) => {
+            playTone(output, { type: 'square', from, to: from * 1.5, seconds: 0.1, volume: 0.28, delay: index * 0.1 });
+          });
+          break;
+        case 'revertRefused':
+          playTone(output, { type: 'square', from: 210, to: 196, seconds: 0.12, volume: 0.4 });
           break;
         case 'doorOpened':
           playNoise(output, { filter: 'lowpass', from: 420, to: 1500, seconds: 0.5, volume: 0.9 });

@@ -14,10 +14,12 @@ export interface RunSummary {
   docs: number;
   outdatedDocs: number;
   trapsTouched: number;
+  reverts: number;
+  reverted: number;
 }
 
 export function summarizeRun(state: GameState): RunSummary {
-  const { docs, hits, kills, outdatedDocs, shots, trapsTouched, tryCatches } = state.stats;
+  const { docs, hits, kills, outdatedDocs, reverted, reverts, shots, trapsTouched, tryCatches } = state.stats;
   return {
     killer: state.killer,
     seconds: Math.floor(state.time),
@@ -29,5 +31,7 @@ export function summarizeRun(state: GameState): RunSummary {
     docs,
     outdatedDocs,
     trapsTouched,
+    reverts,
+    reverted,
   };
 }

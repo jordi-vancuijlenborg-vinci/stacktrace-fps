@@ -4,7 +4,7 @@ import type { Enemy } from './enemies/types';
 import type { GameState } from './simulation';
 import { equipWeapon } from './weapons';
 
-export type PickupKind = 'health' | 'outdatedDoc' | 'freshDoc' | 'tryCatch' | 'ammo' | 'key';
+export type PickupKind = 'health' | 'outdatedDoc' | 'freshDoc' | 'tryCatch' | 'ammo' | 'gitRevert' | 'key';
 
 export interface Pickup {
   readonly id: number;
@@ -50,16 +50,23 @@ function takePickup(state: GameState, { kind, lock }: Pickup): number | null {
       return amount;
     }
     case 'tryCatch':
-      state.weapons.push(kind);
-      state.ammo += tryCatch.startAmmo;
-      equipWeapon(state, kind);
-      return tryCatch.startAmmo;
     case 'ammo': {
-      const amount = Math.min(tryCatch.ammoPerBox, tryCatch.maxAmmo - state.ammo);
-      if (amount <= 0) return null;
+      const isNewWeapon = kind === 'tryCatch' && !state.weapons.includes(kind);
+      const supply = kind === 'tryCatch' ? tryCatch.startAmmo : tryCatch.ammoPerBox;
+      const amount = Math.min(supply, tryCatch.maxAmmo - state.ammo);
+      if (amount <= 0 && !isNewWeapon) return null;
       state.ammo += amount;
+      if (isNewWeapon) {
+        state.weapons.push('tryCatch');
+        equipWeapon(state, 'tryCatch');
+      }
       return amount;
     }
+    case 'gitRevert':
+      // Pas mise en main d'office : un tir en cours gâcherait la seule charge.
+      if (!state.weapons.includes(kind)) state.weapons.push(kind);
+      state.reverts += 1;
+      return 1;
     case 'key':
       if (lock !== undefined) state.keys.push(lock);
       return 1;

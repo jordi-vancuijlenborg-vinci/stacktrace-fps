@@ -6,11 +6,14 @@ import { castRay, createRayHit } from '../world/raycast';
 import { damageEnemy } from './damage';
 import { bodyRadius, wakeEnemy } from './enemies/enemy';
 import type { Enemy } from './enemies/types';
+import { startRevert } from './revert';
 import type { GameState } from './simulation';
 
 /** Armes, dans l'ordre des touches 1, 2… */
-export const weaponKinds = ['consoleLog', 'tryCatch'] as const;
+export const weaponKinds = ['consoleLog', 'tryCatch', 'gitRevert'] as const;
 export type WeaponKind = (typeof weaponKinds)[number];
+/** Armes qui tirent des projectiles. */
+export type GunKind = Exclude<WeaponKind, 'gitRevert'>;
 
 export interface ShotResult {
   /** Premier ennemi touché, ou null si le tir finit dans un mur ou dans le vide. */
@@ -53,7 +56,7 @@ export function traceShot(
 }
 
 /** Dégâts d'un projectile, selon la distance parcourue. */
-function damageAt(weapon: WeaponKind, distance: number): number {
+function damageAt(weapon: GunKind, distance: number): number {
   const { damage, farDamageShare, fullDamageWithin, range } = balance.weapons[weapon];
   if (distance <= fullDamageWithin) return damage;
   const progress = Math.min(1, (distance - fullDamageWithin) / (range - fullDamageWithin));
@@ -63,6 +66,7 @@ function damageAt(weapon: WeaponKind, distance: number): number {
 export function equipWeapon(state: GameState, weapon: WeaponKind): void {
   if (state.weapon === weapon) return;
   state.weapon = weapon;
+  state.isTriggerFree = false;
   state.weaponCooldown = Math.max(state.weaponCooldown, balance.weapons.switchSeconds);
   state.events.push({ type: 'weaponChanged', weapon });
 }
@@ -81,7 +85,13 @@ function selectWeapon(state: GameState, { weaponSlot, weaponStep }: Controls): v
 export function stepWeapon(state: GameState, controls: Controls, seconds: number): void {
   state.weaponCooldown = Math.max(0, state.weaponCooldown - seconds);
   selectWeapon(state, controls);
+  if (!controls.fire) state.isTriggerFree = true;
   if (!controls.fire || state.weaponCooldown > 0) return;
+  if (state.weapon === 'gitRevert') {
+    // Trop rare pour partir tout seul : il faut relâcher la détente après l'avoir pris en main.
+    if (state.isTriggerFree && state.revert === null) startRevert(state);
+    return;
+  }
   if (state.weapon === 'tryCatch') {
     if (state.ammo === 0) {
       state.events.push({ type: 'ammoEmpty' });
@@ -91,11 +101,11 @@ export function stepWeapon(state: GameState, controls: Controls, seconds: number
     state.ammo -= 1;
     state.stats.tryCatches += 1;
   }
-  fireWeapon(state);
+  fireGun(state, state.weapon);
 }
 
-function fireWeapon(state: GameState): void {
-  const { player, weapon } = state;
+function fireGun(state: GameState, weapon: GunKind): void {
+  const { player } = state;
   const tuning = balance.weapons[weapon];
   state.weaponCooldown = tuning.interval;
   state.stats.shots += 1;

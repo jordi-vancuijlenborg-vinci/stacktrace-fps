@@ -26,6 +26,11 @@ export function lightAt(distance: number): number {
   return display.ambientLight + (1 - display.ambientLight) / (1 + ratio * ratio);
 }
 
+/** Anneau de lumière d'un `git revert` en cours, qui s'éloigne du joueur. */
+function ringLight(distance: number, radius: number): number {
+  return Math.max(0, 1 - Math.abs(distance - radius) / display.revertRing);
+}
+
 /** `source` est la grille de départ : ses portes ont une texture même une fois ouvertes. */
 export function createWorldRenderer(source: Grid, columns: number): WorldRenderer {
   const textures = createTextureMap(source);
@@ -42,6 +47,7 @@ export function createWorldRenderer(source: Grid, columns: number): WorldRendere
     wallTop: number,
     wallBottom: number,
     boost: number,
+    ring: number,
   ): void => {
     const { cells, rows } = buffer;
     for (let row = 0; row < rows; row += 1) {
@@ -53,7 +59,7 @@ export function createWorldRenderer(source: Grid, columns: number): WorldRendere
       const distance = (unitRows * 0.5) / Math.max(0.5, Math.abs(fromHorizon));
       const worldX = camera.x + directionX * distance;
       const worldY = camera.y + directionY * distance;
-      const light = Math.min(1, lightAt(distance) * boost);
+      const light = Math.min(1, lightAt(distance) * boost + ringLight(distance, ring));
       const index = row * buffer.columns + column;
       const tileX = Math.floor(worldX);
       const tileY = Math.floor(worldY);
@@ -77,6 +83,7 @@ export function createWorldRenderer(source: Grid, columns: number): WorldRendere
     wall: RayHit,
     time: number,
     boost: number,
+    ring: number,
     lift: number,
   ): void => {
     const cellIndex = wall.cellY * source.width + wall.cellX;
@@ -86,7 +93,8 @@ export function createWorldRenderer(source: Grid, columns: number): WorldRendere
     const wallHeight = unitRows / distance;
     const wallTop = horizon - wallHeight / 2;
     const wallBottom = horizon + wallHeight * (0.5 - lift);
-    const light = Math.min(1, Math.max(lightAt(distance) * sideLight[wall.side], texture.glow) * boost);
+    const own = Math.max(lightAt(distance) * sideLight[wall.side], texture.glow) * boost;
+    const light = Math.min(1, own + ringLight(distance, ring));
     const firstRow = Math.max(0, Math.floor(wallTop));
     const lastRow = Math.min(rows, Math.ceil(wallBottom));
     for (let row = firstRow; row < lastRow; row += 1) {
@@ -107,6 +115,7 @@ export function createWorldRenderer(source: Grid, columns: number): WorldRendere
       const { grid } = state.level;
       const halfWidth = columns / 2 / projection.unitColumns;
       const boost = 1 + flash * 0.7;
+      const ring = state.revert?.radius ?? -Infinity;
       // Une porte qui se lève n'arrête plus rien : elle est redessinée par-dessus ce qu'elle découvre.
       const closedGrid = openings.length > 0 ? closeDoors(grid, openings) : null;
 
@@ -121,8 +130,8 @@ export function createWorldRenderer(source: Grid, columns: number): WorldRendere
         const wallHeight = unitRows / distance;
         const wallTop = horizon - wallHeight / 2;
         const wallBottom = horizon + wallHeight / 2;
-        renderFlats(buffer, projection, column, directionX, directionY, wallTop, wallBottom, boost);
-        renderWall(buffer, projection, column, hit, time, boost, 0);
+        renderFlats(buffer, projection, column, directionX, directionY, wallTop, wallBottom, boost, ring);
+        renderWall(buffer, projection, column, hit, time, boost, ring, 0);
 
         if (closedGrid === null) continue;
         castRay(closedGrid, camera.x, camera.y, directionX, directionY, doorHit);
@@ -130,7 +139,7 @@ export function createWorldRenderer(source: Grid, columns: number): WorldRendere
         const cell = doorHit.cellY * grid.width + doorHit.cellX;
         const opening = openings.find((other) => other.cell === cell);
         const lift = Math.min(1, (opening?.age ?? 0) / balance.walls.doors.openSeconds);
-        renderWall(buffer, projection, column, doorHit, time, boost, lift);
+        renderWall(buffer, projection, column, doorHit, time, boost, ring, lift);
         // Ce qui attend derrière n'apparaît qu'une fois la porte à moitié levée.
         if (lift < 0.5) depths[column] = Math.max(0.05, doorHit.distance);
       }

@@ -63,23 +63,95 @@ test('le fusil se ramasse, puis on change d’arme au clavier et à la molette',
   await expect.poll(() => page.evaluate(() => window.stacktrace!.state.weapon)).toBe('consoleLog');
 });
 
-test('la sortie affiche le bilan, puis Entrée recommence avec les portes fermées', async ({ page }) => {
+test('la sortie affiche le bilan, puis Entrée mène au niveau 2 avec le même équipement', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
   await startAt(page, 27.5, 18.5, Math.PI / 2);
   await page.evaluate(() => {
     const { state } = window.stacktrace!;
     state.keys = ['STAGING', 'PROD'];
+    state.weapons = ['consoleLog', 'tryCatch'];
+    state.ammo = 9;
     state.stats.kills = 7;
   });
   await page.keyboard.down('KeyW');
   await expect.poll(() => page.evaluate(() => window.stacktrace!.phase)).toBe('finished');
   await page.keyboard.up('KeyW');
-  await expect.poll(() => readFrame(page)).toContain('Bugs corrigés   7');
+  const report = await readFrame(page);
+  expect(report).toContain('Bugs corrigés   7');
+  expect(report).toContain('le monolithe Java 8');
+  await page.waitForTimeout(800);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => readFrame(page)).toContain('Niveau 2 : Le monolithe Java 8');
+  const next = await page.evaluate(() => {
+    const { levelIndex, phase, state } = window.stacktrace!;
+    return { levelIndex, phase, keys: state.keys, ammo: state.ammo, enemies: state.enemies.length };
+  });
+  expect(next).toMatchObject({ levelIndex: 1, phase: 'playing', keys: [], ammo: 9 });
+  expect(next.enemies).toBeGreaterThan(20);
+  expect(errors).toEqual([]);
+});
+
+test('mourir au niveau 2 ramène au début du niveau 2, portes fermées', async ({ page }) => {
+  await page.goto('/?niveau=2');
+  await page.keyboard.press('Enter');
+  const doors = await page.evaluate(() => {
+    const { state } = window.stacktrace!;
+    const { cells, locks } = state.level.grid;
+    for (const cell of locks.keys()) cells[cell] = 0;
+    state.player.health = 1;
+    const [enemy] = state.enemies;
+    enemy!.position = { x: state.player.position.x + 0.6, y: state.player.position.y };
+    return locks.size;
+  });
+  expect(doors).toBe(3);
+  await expect.poll(() => page.evaluate(() => window.stacktrace!.phase)).toBe('dead');
   await page.waitForTimeout(800);
   await page.keyboard.press('Enter');
   const restarted = await page.evaluate(() => {
-    const { phase, state } = window.stacktrace!;
-    return { phase, keys: state.keys, isFinished: state.isFinished, enemies: state.enemies.length };
+    const { levelIndex, phase, state } = window.stacktrace!;
+    const { cells, locks } = state.level.grid;
+    const openDoors = [...locks.keys()].filter((cell) => cells[cell] === 0).length;
+    return { levelIndex, phase, openDoors, health: state.player.health };
   });
-  expect(restarted).toMatchObject({ phase: 'playing', keys: [], isFinished: false });
-  expect(restarted.enemies).toBeGreaterThan(5);
+  expect(restarted).toMatchObject({ levelIndex: 1, phase: 'playing', openDoors: 0 });
+  expect(restarted.health).toBeGreaterThan(50);
+});
+
+test('la sortie du dernier niveau ramène au premier', async ({ page }) => {
+  await page.goto('/?niveau=2');
+  await page.keyboard.press('Enter');
+  await page.evaluate(() => {
+    window.stacktrace!.state.isFinished = true;
+  });
+  await expect.poll(() => readFrame(page)).toContain('la cave de 1998');
+  await page.waitForTimeout(800);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => window.stacktrace!.levelIndex)).toBe(0);
+  expect(await page.evaluate(() => window.stacktrace!.state.weapons)).toEqual(['consoleLog']);
+});
+
+test('git revert vide la pièce, une seule fois', async ({ page }) => {
+  await page.goto('/?niveau=2');
+  await page.keyboard.press('Enter');
+  const before = await page.evaluate(() => {
+    const { state } = window.stacktrace!;
+    // Sans attaque, la partie ne peut pas se terminer avant la fin du test.
+    for (const enemy of state.enemies) enemy.attackCooldown = 60;
+    state.pickups.push({ id: 99, kind: 'gitRevert', position: { ...state.player.position } });
+    return state.enemies.length;
+  });
+  await expect.poll(() => readFrame(page)).toContain('git revert récupéré');
+  await page.keyboard.press('Digit3');
+  await expect.poll(() => readFrame(page)).toContain('git revert HEAD');
+  await page.waitForTimeout(350);
+  await page.keyboard.press('Space');
+  await expect.poll(() => page.evaluate(() => window.stacktrace!.state.weapon), { timeout: 8000 }).toBe('consoleLog');
+  const after = await page.evaluate(() => {
+    const { enemies, stats, weapons } = window.stacktrace!.state;
+    return { enemies: enemies.length, reverted: stats.reverted, weapons };
+  });
+  expect(after.reverted).toBe(5);
+  expect(after.enemies).toBe(before - 5);
+  expect(after.weapons).toEqual(['consoleLog']);
 });

@@ -38,7 +38,7 @@ export const display = {
   minRowsPerColumn: 0.31,
   minCellWidth: 4,
   effects: {
-    shake: { consoleLog: 0.3, tryCatch: 1.1, hit: 0.35, kill: 0.75, hurt: 1 },
+    shake: { consoleLog: 0.3, tryCatch: 1.1, revert: 1.6, hit: 0.35, kill: 0.75, hurt: 1 },
     shakeDecay: 8,
     recoil: { consoleLog: 1, tryCatch: 2.4 },
     recoilDecay: 13,
@@ -55,6 +55,7 @@ export const display = {
   },
   /** Durée d'affichage d'un message bref, en millisecondes. */
   noticeMs: 1600,
+  levelNoticeMs: 3200,
   /** Délai avant de pouvoir relancer la partie après la fin d'une partie, en millisecondes. */
   deathDelayMs: 700,
   /** Délai avant de pouvoir confirmer un redémarrage, en millisecondes. */
@@ -69,11 +70,13 @@ export const display = {
   /** Part des autres couleurs gardée dans le rouge et dans le vert. */
   tintFade: 0.17,
   pickups: {
-    sizes: { health: 0.4, outdatedDoc: 0.42, freshDoc: 0.42, tryCatch: 0.62, ammo: 0.36, key: 0.42 },
+    sizes: { health: 0.4, outdatedDoc: 0.42, freshDoc: 0.42, tryCatch: 0.62, ammo: 0.36, gitRevert: 0.56, key: 0.42 },
     elevation: 0.16,
     hover: 0.035,
     turnsPerSecond: 0.42,
   },
+  /** Épaisseur, en cases, de l'anneau de lumière d'un `git revert`. */
+  revertRing: 1.4,
   /** Hauteur, en fraction d'écran, d'un mur situé à une case. */
   wallScale: 1.1,
   /** Distance à laquelle la lumière est divisée par deux. */
